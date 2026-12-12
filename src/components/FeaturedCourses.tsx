@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BookOpen, Clock3, Star } from "lucide-react";
 import { courseImages } from "@/lib/data";
+import { resolveMediaUrl } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 type FeaturedCourse = {
@@ -45,7 +46,7 @@ export function FeaturedCourses() {
           {courses.map((course) => (
             <div key={course.id} className="group flex flex-col overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
               <div className="relative">
-                <img src={course.thumbnail || fallbackImage(course.category?.name)} alt={course.title} className="h-40 w-full object-cover" />
+                <img src={resolveMediaUrl(course.thumbnail) || fallbackImage(course.category?.name)} alt={course.title} className="h-40 w-full object-cover" />
                 {course.is_featured && <span className="absolute left-3 top-3 rounded-none bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm">Featured</span>}
               </div>
               <div className="flex flex-1 flex-col p-4">

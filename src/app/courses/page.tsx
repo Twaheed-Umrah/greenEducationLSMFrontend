@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, Star, Clock3 } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { courseImages } from "@/lib/data";
-import { Page } from "@/lib/api";
+import { Page, resolveMediaUrl } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 import { WishlistToggle } from "@/components/WishlistToggle";
 
@@ -118,7 +118,7 @@ export default function CoursesPage() {
             {filtered.map((course) => (
               <div key={course.id} className="group flex flex-col overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                 <div className="relative">
-                  <img src={course.thumbnail || imageFor(course.category?.name)} alt={course.title} className="h-44 w-full object-cover" />
+                  <img src={resolveMediaUrl(course.thumbnail) || imageFor(course.category?.name)} alt={course.title} className="h-44 w-full object-cover" />
                   {course.is_featured && <span className="absolute left-3 top-3 rounded-none bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm">Featured</span>}
                   <WishlistToggle courseId={course.id} />
                 </div>

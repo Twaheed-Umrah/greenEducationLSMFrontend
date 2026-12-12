@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { request } from "@/lib/api";
 
-export function useApiResource<T>(path: string, authenticated = true, enabled = true) {
+export function useApiResource<T>(path: string | null, authenticated = true, enabled = true) {
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(enabled && path));
   const [error, setError] = useState("");
 
   const reload = useCallback(async () => {
+    if (!path) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -22,7 +26,7 @@ export function useApiResource<T>(path: string, authenticated = true, enabled = 
 
   useEffect(() => {
     let active = true;
-    if (!enabled) {
+    if (!enabled || !path) {
       Promise.resolve().then(() => {
         if (active) setLoading(false);
       });

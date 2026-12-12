@@ -1,29 +1,235 @@
-import { Plus, Search, CheckCircle2, Clock3, FileText } from "lucide-react";
+"use client";
 
-const submissions = [
-  { student: "Aman Khan", assignment: "Floor Plan Draft", course: "AutoCAD", submitted: "26 Oct 2026", status: "Needs Grading" },
-  { student: "Sara Malik", assignment: "Living Room 3D Layout", course: "SketchUp", submitted: "27 Oct 2026", status: "Needs Grading" },
-  { student: "Omar Hassan", assignment: "AI Prompt Portfolio", course: "ChatGPT & AI", submitted: "25 Oct 2026", status: "Graded", grade: "92/100" },
-  { student: "Fatima Noor", assignment: "Floor Plan Draft", course: "AutoCAD", submitted: "24 Oct 2026", status: "Needs Grading" },
-];
+import { useMemo, useState } from "react";
+import { Plus, Send, Upload, CheckCircle2, FileText } from "lucide-react";
+import { listResults, request, type Page } from "@/lib/api";
+import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+
+type Course = { id: number; title: string };
+type AssignmentRow = {
+  id: number;
+  title: string;
+  instructions: string;
+  due_at: string | null;
+  total_marks: string;
+  is_published: boolean;
+  submission_count: number;
+  attachments: { id: number; original_name: string; url: string }[];
+};
+type SubmissionRow = {
+  id: number;
+  user_name: string;
+  user_email: string;
+  status: string;
+  is_late: boolean;
+  submitted_at: string;
+  marks: string | null;
+  total_marks: string;
+  text: string;
+  link_url: string;
+  files: { id: number; name: string; url: string }[];
+};
 
 export default function TeacherAssignmentsPage() {
+  const coursesRes = useApiResource<Page<Course> | Course[]>("/teacher/courses/");
+  const courses = useMemo(() => listResults(coursesRes.data ?? []), [coursesRes.data]);
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
+  const courseId = selectedCourseId ?? courses[0]?.id ?? null;
+
+  const assignmentsRes = useApiResource<Page<AssignmentRow> | AssignmentRow[]>(
+    courseId ? `/teacher/courses/${courseId}/assignments/` : null,
+  );
+  const assignments = useMemo(() => listResults(assignmentsRes.data ?? []), [assignmentsRes.data]);
+
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState<number | null>(null);
+  const submissionsRes = useApiResource<Page<SubmissionRow> | SubmissionRow[]>(
+    selectedAssignmentId ? `/teacher/assignments/${selectedAssignmentId}/submissions/` : null,
+  );
+  const submissions = listResults(submissionsRes.data ?? []);
+
+  const [form, setForm] = useState({ title: "", instructions: "", total_marks: "100", due_at: "" });
+  const [gradeMap, setGradeMap] = useState<Record<number, { marks: string; feedback: string }>>({});
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function createAssignment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!courseId || !form.title.trim()) return;
+    setNotice("");
+    setBusy(true);
+    try {
+      await request(`/teacher/courses/${courseId}/assignments/`, {
+        method: "POST",
+        body: {
+          title: form.title.trim(),
+          instructions: form.instructions.trim() || "Complete and submit your work.",
+          total_marks: form.total_marks || "100",
+          ...(form.due_at ? { due_at: new Date(form.due_at).toISOString() } : {}),
+        },
+      });
+      setForm({ title: "", instructions: "", total_marks: "100", due_at: "" });
+      setNotice("Assignment created.");
+      await assignmentsRes.reload();
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to create assignment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePublish(a: AssignmentRow) {
+    setNotice("");
+    const action = a.is_published ? "unpublish" : "publish";
+    await request(`/teacher/assignments/${a.id}/actions/${action}/`, { method: "POST", body: {} });
+    setNotice(`Assignment ${action}ed.`);
+    await assignmentsRes.reload();
+  }
+
+  async function uploadAttachment(assignmentId: number, file?: File) {
+    if (!file) return;
+    setNotice("");
+    const fd = new FormData();
+    fd.append("file", file);
+    await request(`/teacher/assignments/${assignmentId}/attachments/`, { method: "POST", body: fd });
+    setNotice(`Attached ${file.name}.`);
+    await assignmentsRes.reload();
+  }
+
+  async function gradeSubmission(sub: SubmissionRow) {
+    const entry = gradeMap[sub.id];
+    if (!entry?.marks) return;
+    setNotice("");
+    try {
+      await request(`/teacher/submissions/${sub.id}/grade/`, {
+        method: "POST",
+        body: { marks: entry.marks, feedback: entry.feedback ?? "" },
+      });
+      setNotice(`Graded ${sub.user_name}'s submission.`);
+      await submissionsRes.reload();
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to grade submission.");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold text-slate-900">Assignments & Grading</h1>
-          <p className="mt-1 text-slate-600">Create assignments, review submissions, and provide feedback.</p>
+          <p className="mt-1 text-slate-600">Create assignments, attach briefs/PDFs, and grade student submissions.</p>
         </div>
-        <button className="inline-flex items-center gap-2 rounded-none bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><Plus className="h-4 w-4" /> Create Assignment</button>
+        <select
+          value={courseId ?? ""}
+          onChange={(e) => {
+            setSelectedCourseId(Number(e.target.value));
+            setSelectedAssignmentId(null);
+          }}
+          className="h-10 border border-slate-200 bg-white px-3 text-sm"
+        >
+          {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+        </select>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[{l:"Pending Grading",v:"5",i:Clock3},{l:"Graded This Week",v:"18",i:CheckCircle2},{l:"Active Assignments",v:"7",i:FileText}].map(s=>{const I=s.i;return(<div key={s.l} className="rounded-none border border-slate-200 bg-white p-5"><div className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-none bg-blue-50 text-blue-700"><I className="h-5 w-5"/></span><div><p className="text-xs text-slate-500">{s.l}</p><p className="font-heading text-xl font-bold text-slate-900">{s.v}</p></div></div></div>);})}
-      </div>
-      <div className="overflow-hidden rounded-none border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-100 p-4"><h2 className="font-heading text-base font-semibold text-slate-900">Recent Submissions</h2><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input placeholder="Search..." className="h-9 rounded-none border border-slate-200 pl-9 pr-3 text-sm outline-none" /></div></div>
-        <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="px-5 py-3 font-medium">Student</th><th className="px-5 py-3 font-medium">Assignment</th><th className="px-5 py-3 font-medium">Course</th><th className="px-5 py-3 font-medium">Submitted</th><th className="px-5 py-3 font-medium">Status</th><th className="px-5 py-3 font-medium text-right">Action</th></tr></thead>
-        <tbody className="divide-y divide-slate-100">{submissions.map((s,i)=>(<tr key={i}><td className="px-5 py-4 font-medium text-slate-900">{s.student}</td><td className="px-5 py-4 text-slate-700">{s.assignment}</td><td className="px-5 py-4 text-slate-600">{s.course}</td><td className="px-5 py-4 text-slate-500">{s.submitted}</td><td className="px-5 py-4"><span className={`rounded-none px-2.5 py-1 text-xs font-semibold ${s.status==="Graded"?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700"}`}>{s.status === "Graded" ? `Graded · ${s.grade}` : s.status}</span></td><td className="px-5 py-4 text-right"><button className={`rounded-none px-3 py-1.5 text-xs font-semibold ${s.status==="Graded"?"border border-slate-200 text-slate-700":"bg-blue-600 text-white hover:bg-blue-700"}`}>{s.status==="Graded"?"View":"Grade Now"}</button></td></tr>))}</tbody></table></div>
+
+      {notice && <p role="status" className="border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">{notice}</p>}
+      <RequestNotice loading={coursesRes.loading || assignmentsRes.loading} error={coursesRes.error ?? assignmentsRes.error} />
+
+      <form onSubmit={createAssignment} className="grid gap-3 border border-slate-200 bg-white p-5 sm:grid-cols-4">
+        <input value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} placeholder="Assignment title" required className="h-10 border border-slate-200 px-3 text-sm sm:col-span-2" />
+        <input type="number" min="1" value={form.total_marks} onChange={(e) => setForm((p) => ({ ...p, total_marks: e.target.value }))} placeholder="Total marks" className="h-10 border border-slate-200 px-3 text-sm" />
+        <input type="datetime-local" value={form.due_at} onChange={(e) => setForm((p) => ({ ...p, due_at: e.target.value }))} className="h-10 border border-slate-200 px-3 text-sm" />
+        <textarea rows={2} value={form.instructions} onChange={(e) => setForm((p) => ({ ...p, instructions: e.target.value }))} placeholder="Assignment instructions..." className="border border-slate-200 p-2 text-sm sm:col-span-3" />
+        <button type="submit" disabled={busy || !courseId} className="inline-flex h-10 items-center justify-center gap-1.5 self-end bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+          <Plus className="h-4 w-4" /> Create Assignment
+        </button>
+      </form>
+
+      <div className="space-y-3">
+        {assignments.map((a) => (
+          <div key={a.id} className="border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-base font-bold text-slate-900">{a.title}</h2>
+                <p className="text-xs text-slate-500">
+                  Max marks: {a.total_marks} · Submissions: {a.submission_count} · {a.is_published ? "Published" : "Draft"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="cursor-pointer border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
+                  <Upload className="mr-1 inline h-3.5 w-3.5" /> Attach PDF/File
+                  <input type="file" className="hidden" onChange={(e) => void uploadAttachment(a.id, e.target.files?.[0])} />
+                </label>
+                <button type="button" onClick={() => void togglePublish(a)} className="border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
+                  <Send className="mr-1 inline h-3.5 w-3.5" /> {a.is_published ? "Unpublish" : "Publish"}
+                </button>
+                <button type="button" onClick={() => setSelectedAssignmentId(selectedAssignmentId === a.id ? null : a.id)} className="bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800">
+                  {selectedAssignmentId === a.id ? "Hide Submissions" : "View Submissions"}
+                </button>
+              </div>
+            </div>
+            {a.attachments?.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {a.attachments.map((att) => (
+                  <a key={att.id} href={att.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-blue-700 hover:underline">
+                    <FileText className="h-3.5 w-3.5" /> {att.original_name}
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {selectedAssignmentId === a.id && (
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                <RequestNotice loading={submissionsRes.loading} error={submissionsRes.error} />
+                {submissions.length === 0 ? (
+                  <p className="text-sm text-slate-500">No submissions yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {submissions.map((sub) => {
+                      const entry = gradeMap[sub.id] ?? { marks: sub.marks ?? "", feedback: "" };
+                      return (
+                        <div key={sub.id} className="border border-slate-200 bg-slate-50 p-4 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-semibold text-slate-900">{sub.user_name} ({sub.user_email})</p>
+                            <span className="text-xs uppercase text-slate-500">{sub.status} {sub.is_late ? "· Late" : ""}</span>
+                          </div>
+                          {sub.text && <p className="mt-2 text-slate-700">{sub.text}</p>}
+                          {sub.link_url && <a href={sub.link_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-blue-700 underline">{sub.link_url}</a>}
+                          {sub.files?.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {sub.files.map((f) => (
+                                <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="border border-slate-200 bg-white px-2.5 py-1 text-xs text-blue-700 hover:underline">
+                                  {f.name}
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <input
+                              type="number"
+                              step="0.5"
+                              placeholder={`Marks / ${sub.total_marks}`}
+                              value={entry.marks}
+                              onChange={(e) => setGradeMap((p) => ({ ...p, [sub.id]: { ...entry, marks: e.target.value } }))}
+                              className="h-9 w-36 border border-slate-200 bg-white px-2.5 text-sm"
+                            />
+                            <input
+                              placeholder="Feedback"
+                              value={entry.feedback}
+                              onChange={(e) => setGradeMap((p) => ({ ...p, [sub.id]: { ...entry, feedback: e.target.value } }))}
+                              className="h-9 flex-1 border border-slate-200 bg-white px-2.5 text-sm"
+                            />
+                            <button type="button" onClick={() => void gradeSubmission(sub)} className="inline-flex h-9 items-center gap-1 bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Save Grade
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

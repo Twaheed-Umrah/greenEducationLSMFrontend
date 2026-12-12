@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlayCircle, Clock3, BookOpen, Search } from "lucide-react";
 import { courseImages } from "@/lib/data";
-import { Page } from "@/lib/api";
+import { Page, resolveMediaUrl } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 const tabs = ["In Progress", "Completed", "Not Started", "Archived"] as const;
@@ -33,7 +33,8 @@ type EnrolledCourse = {
 };
 
 function courseImage(title: string, thumbnail: string | null) {
-  if (thumbnail) return thumbnail;
+  const resolved = resolveMediaUrl(thumbnail);
+  if (resolved) return resolved;
   const normalized = title.toLowerCase();
   if (normalized.includes("auto")) return courseImages.autocad;
   if (normalized.includes("sketch")) return courseImages.sketchup;

@@ -47,7 +47,7 @@ export function DashboardShell({
       router.replace(accent === "emerald" ? "/login/student" : "/login/teacher");
       return;
     }
-    const isAdmin = ["admin", "super_admin", "staff"].includes(user.role);
+    const isAdmin = ["admin", "super_admin", "sub_admin", "support", "staff"].includes(user.role);
     const isExpectedRole = accent === "emerald"
       ? user.role === "student"
       : accent === "blue"

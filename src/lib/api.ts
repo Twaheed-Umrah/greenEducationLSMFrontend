@@ -3,6 +3,17 @@ const API_BASE_URL =
 const ACCESS_TOKEN_KEY = "lms.access";
 const REFRESH_TOKEN_KEY = "lms.refresh";
 
+export function getBackendOrigin(): string {
+  return API_BASE_URL.replace(/\/api\/v1\/?$/, "");
+}
+
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  const origin = getBackendOrigin();
+  return url.startsWith("/") ? `${origin}${url}` : `${origin}/${url}`;
+}
+
 type ApiErrorPayload = {
   detail?: string;
   message?: string;
