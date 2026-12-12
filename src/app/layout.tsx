@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description:
     "Green Education is a modern learning platform for students, teachers, and institutions. Explore courses, track progress, take assessments, and earn certificates.",
   icons: {
-    icon: "/greeneducationlogo.png",
+    icon: "/favicon.ico",
   },
 };
 
