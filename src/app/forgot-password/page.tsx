@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">New password</label>
-                <input name="new_password" type="password" required minLength={10} autoComplete="new-password" className="h-11 w-full rounded-none border border-slate-200 px-4 text-sm outline-none focus:border-emerald-500" />
+                <input name="new_password" type="password" required minLength={6} autoComplete="new-password" className="h-11 w-full rounded-none border border-slate-200 px-4 text-sm outline-none focus:border-emerald-500" />
               </div>
             </>
           )}

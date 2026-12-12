@@ -204,11 +204,11 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">New Password (min 10 chars)</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">New Password (min 6 chars)</label>
                 <input
                   type="password"
                   required
-                  minLength={10}
+                  minLength={6}
                   value={pwForm.new_password}
                   onChange={(e) => setPwForm((prev) => ({ ...prev, new_password: e.target.value }))}
                   className="h-11 w-full rounded-none border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500"

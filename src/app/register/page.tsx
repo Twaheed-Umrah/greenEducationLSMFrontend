@@ -143,7 +143,7 @@ function RegisterForm() {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input name="password" type={show ? "text" : "password"} required minLength={10} autoComplete="new-password" placeholder="Create a strong password" className={`h-11 w-full rounded-none border border-slate-200 pl-10 pr-11 text-sm outline-none ${accent.focus}`} />
+                  <input name="password" type={show ? "text" : "password"} required minLength={6} autoComplete="new-password" placeholder="At least 6 characters" className={`h-11 w-full rounded-none border border-slate-200 pl-10 pr-11 text-sm outline-none ${accent.focus}`} />
                   <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                     {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
