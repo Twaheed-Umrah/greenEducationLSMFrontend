@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   title: "Green Education | Learn, Teach, and Grow",
   description:
     "Green Education is a modern learning platform for students, teachers, and institutions. Explore courses, track progress, take assessments, and earn certificates.",
+  icons: {
+    icon: "/greeneducationlogo.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
