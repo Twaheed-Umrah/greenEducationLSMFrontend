@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/lib/AuthProvider";
+import { useApiResource } from "@/lib/useApiResource";
 
 export type NavItem = {
   label: string;
@@ -27,36 +28,42 @@ export function DashboardShell({
   children,
   navItems,
   roleLabel,
-  userName,
+  roleScope,
   accent = "emerald",
 }: {
   children: ReactNode;
   navItems: NavItem[];
   roleLabel: string;
-  userName: string;
+  roleScope: "student" | "teacher" | "admin";
   accent?: "emerald" | "blue" | "violet";
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [sessionActionError, setSessionActionError] = useState("");
   const router = useRouter();
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, signOut, impersonating, endImpersonation } = useAuth();
+  const unreadNotifications = useApiResource<{ unread: number }>(
+    user ? "/notifications/unread-count/" : null,
+    true,
+    Boolean(user),
+  );
 
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.replace(accent === "emerald" ? "/login/student" : "/login/teacher");
+      router.replace(roleScope === "student" ? "/login/student" : roleScope === "teacher" ? "/login/teacher" : "/login/staff");
       return;
     }
     const isAdmin = ["admin", "super_admin", "sub_admin", "support", "staff"].includes(user.role);
-    const isExpectedRole = accent === "emerald"
+    const isExpectedRole = roleScope === "student"
       ? user.role === "student"
-      : accent === "blue"
+      : roleScope === "teacher"
         ? user.role === "teacher"
         : isAdmin;
     if (!isExpectedRole) {
       router.replace(user.role === "student" ? "/student/dashboard" : user.role === "teacher" ? "/teacher/dashboard" : "/admin/dashboard");
     }
-  }, [accent, loading, router, user]);
+  }, [accent, loading, roleScope, router, user]);
 
   if (loading || !user) {
     return <div className="min-h-screen bg-slate-50" aria-busy="true" />;
@@ -78,7 +85,7 @@ export function DashboardShell({
   const Sidebar = (
     <div className="flex h-full flex-col border-r border-slate-200 bg-white">
       <div className="flex h-16 items-center justify-between px-4 border-b border-slate-100">
-        <Logo href={accent === "blue" ? "/teacher/dashboard" : accent === "violet" ? "/admin/dashboard" : "/student/dashboard"} />
+        <Logo href={roleScope === "teacher" ? "/teacher/dashboard" : roleScope === "admin" ? "/admin/dashboard" : "/student/dashboard"} />
         <button className="lg:hidden text-slate-500" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -111,9 +118,16 @@ export function DashboardShell({
             Explore more
           </Link>
         </div>
-        <button type="button" onClick={() => void signOut()} className="mt-3 flex w-full items-center gap-2 rounded-none px-3 py-2 text-left text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900">
-          <LogOut className="h-4 w-4" /> Logout
-        </button>
+        {sessionActionError && <p role="alert" className="mb-2 text-xs text-rose-700">{sessionActionError}</p>}
+        {impersonating ? (
+          <button type="button" onClick={() => { setSessionActionError(""); void endImpersonation().catch((reason: unknown) => setSessionActionError(reason instanceof Error ? reason.message : "Unable to end support session.")); }} className="mt-3 flex w-full items-center gap-2 rounded-none bg-amber-50 px-3 py-2 text-left text-sm font-semibold text-amber-900 hover:bg-amber-100">
+            <LogOut className="h-4 w-4" /> End support session
+          </button>
+        ) : (
+          <button type="button" onClick={() => void signOut()} className="mt-3 flex w-full items-center gap-2 rounded-none px-3 py-2 text-left text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900">
+            <LogOut className="h-4 w-4" /> Logout
+          </button>
+        )}
       </div>
     </div>
   );
@@ -140,10 +154,10 @@ export function DashboardShell({
             />
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <button className="relative inline-flex h-10 w-10 items-center justify-center rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Notifications">
+            <Link href={`/${roleScope}/notifications`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-none border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label={`Notifications${unreadNotifications.data?.unread ? `, ${unreadNotifications.data.unread} unread` : ""}`}>
               <Bell className="h-[18px] w-[18px]" />
-              <span className={`absolute right-2 top-2 h-2 w-2 rounded-none ${accentDot}`} />
-            </button>
+              {Boolean(unreadNotifications.data?.unread) && <span className="absolute -right-1 -top-1 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">{unreadNotifications.data?.unread && unreadNotifications.data.unread > 99 ? "99+" : unreadNotifications.data?.unread}</span>}
+            </Link>
             <button className="flex items-center gap-2 rounded-none border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 hover:bg-slate-50">
               <span className={`inline-flex h-7 w-7 items-center justify-center rounded-none text-xs font-bold text-white ${accentDot}`}>
                 {user.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}

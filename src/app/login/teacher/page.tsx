@@ -24,6 +24,7 @@ export default function TeacherLoginPage() {
         String(form.get("email") ?? ""),
         String(form.get("password") ?? ""),
         form.get("remember") === "on",
+        String(form.get("totp_code") ?? ""),
       );
       router.push(user.role === "student"
         ? "/student/dashboard"
@@ -104,6 +105,10 @@ export default function TeacherLoginPage() {
                   <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                </div>
+                <div>
+                  <label htmlFor="staff-totp" className="mb-1.5 block text-sm font-medium text-slate-700">Authenticator code (if enabled)</label>
+                  <input id="staff-totp" name="totp_code" inputMode="numeric" autoComplete="one-time-code" className="h-11 w-full border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500" />
                 </div>
               </div>
               <div className="flex items-center justify-between text-sm">

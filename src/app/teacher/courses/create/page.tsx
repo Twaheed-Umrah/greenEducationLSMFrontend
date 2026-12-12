@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Save, Send, Upload, Plus, Video, FileText, Trash2, CheckCircle2 } from "lucide-react";
+import { Save, Send, Upload, Plus, Video, FileText, Trash2, CheckCircle2, ArrowUp, ArrowDown, MoveRight } from "lucide-react";
 import { request, resolveMediaUrl } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
@@ -18,7 +18,7 @@ type LessonRow = {
   has_video: boolean;
   has_document: boolean;
   has_audio: boolean;
-  resources: { id: number; title: string; name: string }[];
+  resources: { id: number; title: string; name: string; size_bytes: number }[];
 };
 type CourseDetail = {
   id: number;
@@ -61,6 +61,7 @@ function CourseBuilderInner() {
   const [lessonsBySection, setLessonsBySection] = useState<Record<number, LessonRow[]>>({});
   const [newSectionTitle, setNewSectionTitle] = useState("");
   const [lessonForms, setLessonForms] = useState<Record<number, { title: string; type: string; text_content: string; is_preview: boolean }>>({});
+  const [moveTargets, setMoveTargets] = useState<Record<number, number>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -192,8 +193,81 @@ function CourseBuilderInner() {
 
   async function deleteSection(sectionId: number) {
     if (!courseId) return;
-    await request(`/teacher/sections/${sectionId}/`, { method: "DELETE" });
-    await loadCurriculum(courseId);
+    if (!window.confirm("Delete this section and its lessons? Sections with learner progress may be hidden instead.")) return;
+    setNotice("");
+    setBusy(true);
+    try {
+      await request(`/teacher/sections/${sectionId}/`, { method: "DELETE" });
+      setNotice("Section deleted or hidden.");
+      await loadCurriculum(courseId);
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to delete section.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reorderSections(sectionIndex: number, direction: -1 | 1) {
+    if (!courseId) return;
+    const targetIndex = sectionIndex + direction;
+    if (targetIndex < 0 || targetIndex >= sections.length) return;
+    const reordered = [...sections];
+    [reordered[sectionIndex], reordered[targetIndex]] = [reordered[targetIndex], reordered[sectionIndex]];
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(`/teacher/courses/${courseId}/sections/reorder/`, {
+        method: "POST",
+        body: { ids: reordered.map((section) => section.id) },
+      });
+      await loadCurriculum(courseId);
+      setNotice("Section order updated.");
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to reorder sections.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reorderLessons(sectionId: number, lessonIndex: number, direction: -1 | 1) {
+    if (!courseId) return;
+    const currentLessons = lessonsBySection[sectionId] ?? [];
+    const targetIndex = lessonIndex + direction;
+    if (targetIndex < 0 || targetIndex >= currentLessons.length) return;
+    const reordered = [...currentLessons];
+    [reordered[lessonIndex], reordered[targetIndex]] = [reordered[targetIndex], reordered[lessonIndex]];
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(`/teacher/sections/${sectionId}/lessons/reorder/`, {
+        method: "POST",
+        body: { ids: reordered.map((lesson) => lesson.id) },
+      });
+      await loadCurriculum(courseId);
+      setNotice("Lesson order updated.");
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to reorder lessons.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveLesson(lessonId: number, targetSectionId: number) {
+    if (!courseId || !sections.some((section) => section.id === targetSectionId)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(`/teacher/lessons/${lessonId}/move/`, {
+        method: "POST",
+        body: { section: targetSectionId, position: (lessonsBySection[targetSectionId] ?? []).length },
+      });
+      await loadCurriculum(courseId);
+      setNotice("Lesson moved to the selected section.");
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to move lesson.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function addLesson(sectionId: number) {
@@ -240,8 +314,33 @@ function CourseBuilderInner() {
 
   async function deleteLesson(lessonId: number) {
     if (!courseId) return;
-    await request(`/teacher/lessons/${lessonId}/`, { method: "DELETE" });
-    await loadCurriculum(courseId);
+    if (!window.confirm("Delete this lesson? Lessons with learner progress will be hidden to preserve learning history.")) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await request<{ result: string }>(`/teacher/lessons/${lessonId}/`, { method: "DELETE" });
+      setNotice(result.result === "hidden" ? "Lesson hidden because learners have progress; learning history is preserved." : "Lesson deleted.");
+      await loadCurriculum(courseId);
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to delete lesson.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteLessonResource(lessonId: number, resourceId: number) {
+    if (!courseId || !window.confirm("Remove this lesson resource?")) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await request<void>(`/teacher/lessons/${lessonId}/resources/${resourceId}/`, { method: "DELETE" });
+      setNotice("Lesson resource removed.");
+      await loadCurriculum(courseId);
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to remove lesson resource.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const thumbUrl = resolveMediaUrl(courseMeta?.thumbnail);
@@ -324,40 +423,52 @@ function CourseBuilderInner() {
                 </form>
 
                 <div className="mt-4 space-y-4">
-                  {sections.map((sec) => {
+                  {sections.map((sec, sectionIndex) => {
                     const draft = lessonForms[sec.id] ?? { title: "", type: "video", text_content: "", is_preview: false };
                     const lessons = lessonsBySection[sec.id] ?? [];
                     return (
                       <div key={sec.id} className="border border-slate-200">
-                        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
                           <span className="font-medium text-slate-900">{sec.title}</span>
-                          <button type="button" onClick={() => void deleteSection(sec.id)} className="text-xs text-rose-600 hover:underline">Delete Section</button>
+                          <div className="flex items-center gap-1">
+                            <button type="button" aria-label="Move section up" title="Move section up" disabled={busy || sectionIndex === 0} onClick={() => void reorderSections(sectionIndex, -1)} className="p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+                            <button type="button" aria-label="Move section down" title="Move section down" disabled={busy || sectionIndex === sections.length - 1} onClick={() => void reorderSections(sectionIndex, 1)} className="p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-40"><ArrowDown className="h-4 w-4" /></button>
+                            <button type="button" disabled={busy} onClick={() => void deleteSection(sec.id)} className="px-2 py-1 text-xs text-rose-600 hover:underline disabled:opacity-50">Delete Section</button>
+                          </div>
                         </div>
                         <ul className="divide-y divide-slate-100">
-                          {lessons.map((l) => (
+                          {lessons.map((l, lessonIndex) => (
                             <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
                               <div>
                                 <p className="font-medium text-slate-800">{l.title} <span className="ml-1 text-xs uppercase text-slate-400">({l.type})</span></p>
                                 <p className="text-xs text-slate-500">
                                   {l.has_video ? "Video uploaded · " : ""}
                                   {l.has_document ? "PDF/Doc uploaded · " : ""}
+                                  {l.has_audio ? "Audio uploaded · " : ""}
                                   {l.resources.length ? `${l.resources.length} resource(s)` : ""}
                                 </p>
+                                {l.resources.length > 0 && <ul className="mt-1 space-y-1">{l.resources.map((resource) => <li key={resource.id} className="flex items-center gap-2 text-xs text-slate-500"><span>{resource.title} ({Math.ceil(resource.size_bytes / 1024)} KB)</span><button type="button" disabled={busy} onClick={() => void deleteLessonResource(l.id, resource.id)} className="text-rose-700 hover:underline disabled:opacity-50">Remove</button></li>)}</ul>}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <button type="button" aria-label="Move lesson up" title="Move lesson up" disabled={busy || lessonIndex === 0} onClick={() => void reorderLessons(sec.id, lessonIndex, -1)} className="border border-slate-200 p-1 text-slate-600 disabled:opacity-40"><ArrowUp className="h-3.5 w-3.5" /></button>
+                                <button type="button" aria-label="Move lesson down" title="Move lesson down" disabled={busy || lessonIndex === lessons.length - 1} onClick={() => void reorderLessons(sec.id, lessonIndex, 1)} className="border border-slate-200 p-1 text-slate-600 disabled:opacity-40"><ArrowDown className="h-3.5 w-3.5" /></button>
                                 <label className="cursor-pointer border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50">
                                   <Video className="mr-1 inline h-3.5 w-3.5" /> Video
-                                  <input type="file" accept="video/*" className="hidden" onChange={(e) => void uploadLessonMedia(l.id, "video", e.target.files?.[0])} />
+                                  <input type="file" accept="video/*" className="hidden" onChange={(e) => { void uploadLessonMedia(l.id, "video", e.target.files?.[0]); e.currentTarget.value = ""; }} />
                                 </label>
                                 <label className="cursor-pointer border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50">
                                   <FileText className="mr-1 inline h-3.5 w-3.5" /> PDF/Doc
-                                  <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" className="hidden" onChange={(e) => void uploadLessonMedia(l.id, "document", e.target.files?.[0])} />
+                                  <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" className="hidden" onChange={(e) => { void uploadLessonMedia(l.id, "document", e.target.files?.[0]); e.currentTarget.value = ""; }} />
                                 </label>
                                 <label className="cursor-pointer border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50">
                                   <Upload className="mr-1 inline h-3.5 w-3.5" /> Resource
-                                  <input type="file" className="hidden" onChange={(e) => void uploadLessonMedia(l.id, "resource", e.target.files?.[0])} />
+                                  <input type="file" className="hidden" onChange={(e) => { void uploadLessonMedia(l.id, "resource", e.target.files?.[0]); e.currentTarget.value = ""; }} />
                                 </label>
-                                <button type="button" onClick={() => void deleteLesson(l.id)} className="p-1 text-rose-600 hover:bg-rose-50">
+                                <select aria-label={`Move ${l.title} to another section`} value={moveTargets[l.id] ?? sec.id} onChange={(event) => setMoveTargets((previous) => ({ ...previous, [l.id]: Number(event.target.value) }))} className="h-8 border border-slate-200 bg-white px-2 text-xs">
+                                  {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
+                                </select>
+                                <button type="button" disabled={busy || (moveTargets[l.id] ?? sec.id) === sec.id} onClick={() => void moveLesson(l.id, moveTargets[l.id] ?? sec.id)} className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 text-slate-600 disabled:opacity-40"><MoveRight className="h-3.5 w-3.5" />Move</button>
+                                <button type="button" disabled={busy} onClick={() => void deleteLesson(l.id)} className="p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50">
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>

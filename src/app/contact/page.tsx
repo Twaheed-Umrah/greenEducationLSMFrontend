@@ -41,19 +41,16 @@ export default function ContactPage() {
     <PublicContentPage
       eyebrow="Get in touch"
       title="Contact Green Education"
-      description="Have a question about courses or need help finding the right information? Send our team an email."
+      description="Have a question about courses or need help finding the right information? Send our team a message."
     >
       <div className="mx-auto max-w-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <span className="inline-flex h-12 w-12 items-center justify-center bg-emerald-50 text-emerald-700">
           <Mail className="h-5 w-5" />
         </span>
-        <h2 className="mt-4 font-heading text-xl font-semibold text-slate-900">Email support</h2>
+        <h2 className="mt-4 font-heading text-xl font-semibold text-slate-900">Send a support message</h2>
         <p className="mt-2 leading-7 text-slate-600">
           Include the course name and a short description of your question so we can direct it to the right team.
         </p>
-        <a href="mailto:hello@greeneducation.com" className="mt-5 inline-flex font-semibold text-emerald-700 hover:text-emerald-800">
-          hello@greeneducation.com
-        </a>
         <form className="mt-8 space-y-4 border-t border-slate-100 pt-6" onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Your name

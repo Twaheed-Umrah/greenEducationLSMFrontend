@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Send, Upload, CheckCircle2, FileText } from "lucide-react";
 import { listResults, request, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
@@ -51,6 +52,8 @@ export default function TeacherAssignmentsPage() {
   const [gradeMap, setGradeMap] = useState<Record<number, { marks: string; feedback: string }>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
 
   async function createAssignment(e: React.FormEvent) {
     e.preventDefault();
@@ -79,20 +82,36 @@ export default function TeacherAssignmentsPage() {
 
   async function togglePublish(a: AssignmentRow) {
     setNotice("");
+    setActionError("");
     const action = a.is_published ? "unpublish" : "publish";
-    await request(`/teacher/assignments/${a.id}/actions/${action}/`, { method: "POST", body: {} });
-    setNotice(`Assignment ${action}ed.`);
-    await assignmentsRes.reload();
+    setActionBusy(`publish-${a.id}`);
+    try {
+      await request(`/teacher/assignments/${a.id}/actions/${action}/`, { method: "POST", body: {} });
+      setNotice(`Assignment ${action}ed.`);
+      await assignmentsRes.reload();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : `Unable to ${action} assignment.`);
+    } finally {
+      setActionBusy(null);
+    }
   }
 
   async function uploadAttachment(assignmentId: number, file?: File) {
     if (!file) return;
     setNotice("");
+    setActionError("");
+    setActionBusy(`upload-${assignmentId}`);
     const fd = new FormData();
     fd.append("file", file);
-    await request(`/teacher/assignments/${assignmentId}/attachments/`, { method: "POST", body: fd });
-    setNotice(`Attached ${file.name}.`);
-    await assignmentsRes.reload();
+    try {
+      await request(`/teacher/assignments/${assignmentId}/attachments/`, { method: "POST", body: fd });
+      setNotice(`Attached ${file.name}.`);
+      await assignmentsRes.reload();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : `Unable to upload ${file.name}.`);
+    } finally {
+      setActionBusy(null);
+    }
   }
 
   async function gradeSubmission(sub: SubmissionRow) {
@@ -131,6 +150,7 @@ export default function TeacherAssignmentsPage() {
       </div>
 
       {notice && <p role="status" className="border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">{notice}</p>}
+      {actionError && <p role="alert" className="border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-800">{actionError}</p>}
       <RequestNotice loading={coursesRes.loading || assignmentsRes.loading} error={coursesRes.error ?? assignmentsRes.error} />
 
       <form onSubmit={createAssignment} className="grid gap-3 border border-slate-200 bg-white p-5 sm:grid-cols-4">
@@ -154,13 +174,24 @@ export default function TeacherAssignmentsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <label className="cursor-pointer border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
-                  <Upload className="mr-1 inline h-3.5 w-3.5" /> Attach PDF/File
-                  <input type="file" className="hidden" onChange={(e) => void uploadAttachment(a.id, e.target.files?.[0])} />
+                <label className={`border border-slate-200 px-3 py-1.5 font-medium text-slate-700 ${actionBusy ? "cursor-wait opacity-60" : "cursor-pointer hover:bg-slate-50"}`}>
+                  <Upload className="mr-1 inline h-3.5 w-3.5" /> {actionBusy === `upload-${a.id}` ? "Uploading..." : "Attach PDF/File"}
+                  <input
+                    type="file"
+                    className="hidden"
+                    disabled={Boolean(actionBusy)}
+                    onChange={(e) => {
+                      const input = e.currentTarget;
+                      void uploadAttachment(a.id, input.files?.[0]).finally(() => {
+                        input.value = "";
+                      });
+                    }}
+                  />
                 </label>
-                <button type="button" onClick={() => void togglePublish(a)} className="border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
-                  <Send className="mr-1 inline h-3.5 w-3.5" /> {a.is_published ? "Unpublish" : "Publish"}
+                <button type="button" disabled={Boolean(actionBusy)} onClick={() => void togglePublish(a)} className="border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">
+                  <Send className="mr-1 inline h-3.5 w-3.5" /> {actionBusy === `publish-${a.id}` ? "Saving..." : a.is_published ? "Unpublish" : "Publish"}
                 </button>
+                <Link href={`/teacher/assignments/${a.id}`} className="border border-blue-200 px-3 py-1.5 font-semibold text-blue-800">Manage</Link>
                 <button type="button" onClick={() => setSelectedAssignmentId(selectedAssignmentId === a.id ? null : a.id)} className="bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800">
                   {selectedAssignmentId === a.id ? "Hide Submissions" : "View Submissions"}
                 </button>

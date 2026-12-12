@@ -20,7 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
-import { courseImages, instructorImages } from "@/lib/data";
+import { BackendImage } from "@/components/BackendImage";
+import { CourseReviews } from "@/components/catalog/CourseReviews";
 import { request, resolveMediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/AuthProvider";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
@@ -126,9 +127,10 @@ export default function CourseDetailPage() {
     try {
       await request("/cart/", {
         method: "POST",
-        body: { course: course.id },
+        body: { course_id: course.id },
       });
       setNotice("Course added to your cart.");
+      router.push("/student/cart");
     } catch (reason) {
       setNotice(reason instanceof Error ? reason.message : "Unable to add to cart.");
     } finally {
@@ -145,16 +147,8 @@ export default function CourseDetailPage() {
     setNotice("");
     setBusy(true);
     try {
-      if (course.is_free) {
-        await request("/checkout/orders/", {
-          method: "POST",
-          body: { courses: [course.id] },
-        });
-        router.push(`/student/courses/${course.id}`);
-      } else {
-        await request("/cart/", { method: "POST", body: { course: course.id } });
-        router.push("/student/payments");
-      }
+      await request("/cart/", { method: "POST", body: { course_id: course.id } });
+      router.push("/student/cart");
     } catch (reason) {
       setNotice(reason instanceof Error ? reason.message : "Unable to start enrollment.");
     } finally {
@@ -162,7 +156,7 @@ export default function CourseDetailPage() {
     }
   }
 
-  const thumb = resolveMediaUrl(course?.thumbnail) ?? courseImages.classroom;
+  const thumb = resolveMediaUrl(course?.thumbnail);
   const promoVideo = resolveMediaUrl(course?.promo_video);
 
   return (
@@ -203,7 +197,7 @@ export default function CourseDetailPage() {
                   </span>
                 </div>
                 <p className="mt-3 text-sm text-slate-300">
-                  Created by <span className="font-semibold text-white">{course.teacher.name}</span> ·{" "}
+                  Created by {course.teacher.slug ? <Link href={`/teachers/${course.teacher.slug}`} className="font-semibold text-white underline decoration-emerald-300 underline-offset-2">{course.teacher.name}</Link> : <span className="font-semibold text-white">{course.teacher.name}</span>} ·{" "}
                   <span className="inline-flex items-center gap-1"><Globe className="h-3.5 w-3.5" /> {course.language || "English"}</span> ·{" "}
                   Access: {course.access}
                 </p>
@@ -212,9 +206,9 @@ export default function CourseDetailPage() {
                 <div className="overflow-hidden rounded-none border border-slate-800 bg-white text-slate-900 shadow-2xl lg:sticky lg:top-24">
                   <div className="relative">
                     {promoVideo ? (
-                      <video src={promoVideo} poster={thumb} controls className="h-48 w-full bg-black object-cover" />
+                      <video src={promoVideo} poster={thumb ?? undefined} controls className="h-48 w-full bg-black object-cover" />
                     ) : (
-                      <img src={thumb} alt={course.title} className="h-48 w-full object-cover" />
+                      <BackendImage src={course.thumbnail} alt={course.title} className="h-48 w-full object-cover" />
                     )}
                   </div>
                   <div className="p-5">
@@ -359,9 +353,8 @@ export default function CourseDetailPage() {
                 <div className="rounded-none border border-slate-200 bg-white p-6">
                   <h2 className="font-heading text-xl font-bold text-slate-900">Instructor</h2>
                   <div className="mt-4 flex items-start gap-4">
-                    <img src={instructorImages[0]} alt={course.teacher.name} className="h-16 w-16 rounded-none object-cover" />
                     <div>
-                      <p className="font-heading text-base font-bold text-slate-900">{course.teacher.name}</p>
+                      <p className="font-heading text-base font-bold text-slate-900">{course.teacher.slug ? <Link href={`/teachers/${course.teacher.slug}`} className="text-emerald-800 hover:underline">{course.teacher.name}</Link> : course.teacher.name}</p>
                       {course.teacher.headline && <p className="text-sm text-emerald-700">{course.teacher.headline}</p>}
                       {course.teacher.bio && <p className="mt-2 text-sm text-slate-600">{course.teacher.bio}</p>}
                     </div>
@@ -381,6 +374,7 @@ export default function CourseDetailPage() {
                     </div>
                   </div>
                 )}
+                <CourseReviews slug={slug} />
               </div>
             </div>
           </section>

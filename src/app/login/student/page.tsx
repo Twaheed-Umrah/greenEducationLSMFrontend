@@ -17,12 +17,15 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/lib/AuthProvider";
+import { api, saveTokens } from "@/lib/api";
 
 function StudentLoginForm() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { signIn } = useAuth();
+  const [mode, setMode] = useState<"password" | "otp">("password");
+  const [otpSent, setOtpSent] = useState(false);
+  const { signIn, reloadUser } = useAuth();
   const router = useRouter();
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -35,6 +38,7 @@ function StudentLoginForm() {
         String(form.get("identifier") ?? ""),
         String(form.get("password") ?? ""),
         form.get("remember_me") === "on",
+        String(form.get("totp_code") ?? ""),
       );
       router.push(user.role === "student"
         ? "/student/dashboard"
@@ -43,6 +47,48 @@ function StudentLoginForm() {
           : "/admin/dashboard");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestOtp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      await api.auth.requestLoginOtp(String(form.get("identifier") ?? ""));
+      setOtpSent(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to request a sign-in code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyOtp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      const tokens = await api.auth.loginWithOtp({
+        identifier: String(form.get("identifier") ?? ""),
+        code: String(form.get("code") ?? ""),
+        totp_code: String(form.get("totp_code") ?? ""),
+        remember_me: form.get("remember_me") === "on",
+      });
+      saveTokens(tokens.access, tokens.refresh);
+      const user = await reloadUser();
+      if (!user) throw new Error("Sign-in succeeded but the account could not be loaded.");
+      router.push(user.role === "student"
+        ? "/student/dashboard"
+        : user.role === "teacher"
+          ? "/teacher/dashboard"
+          : "/admin/dashboard");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to verify the sign-in code.");
     } finally {
       setBusy(false);
     }
@@ -101,7 +147,11 @@ function StudentLoginForm() {
             <h2 className="mt-4 font-heading text-3xl font-bold text-slate-900">Student Login</h2>
             <p className="mt-2 text-sm text-slate-600">Welcome back! Please enter your details to continue.</p>
 
-            <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+            <div className="mt-8 grid grid-cols-2 border-b border-slate-200 text-sm">
+              <button type="button" onClick={() => { setMode("password"); setOtpSent(false); setError(""); }} className={`border-b-2 px-3 py-2 font-semibold ${mode === "password" ? "border-emerald-700 text-emerald-800" : "border-transparent text-slate-500"}`}>Password</button>
+              <button type="button" onClick={() => { setMode("otp"); setOtpSent(false); setError(""); }} className={`border-b-2 px-3 py-2 font-semibold ${mode === "otp" ? "border-emerald-700 text-emerald-800" : "border-transparent text-slate-500"}`}>Email / mobile code</button>
+            </div>
+            {mode === "password" ? <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">Email or Mobile Number</label>
                 <div className="relative">
@@ -118,6 +168,10 @@ function StudentLoginForm() {
                     {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Authenticator code (if enabled)</label>
+                  <input name="totp_code" inputMode="numeric" autoComplete="one-time-code" className="h-11 w-full rounded-none border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500" />
+                </div>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <label className="flex items-center gap-2 text-slate-600"><input name="remember_me" type="checkbox" className="h-4 w-4 rounded-none border-slate-300 text-emerald-600" /> Remember me</label>
@@ -127,7 +181,19 @@ function StudentLoginForm() {
                 {busy ? "Signing in..." : "Login"} <ArrowRight className="h-4 w-4" />
               </button>
               {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-            </form>
+            </form> : !otpSent ? <form className="mt-4 space-y-4" onSubmit={requestOtp}>
+              <label className="block text-sm font-medium text-slate-700">Email or verified mobile number<input name="identifier" type="text" required autoComplete="username" placeholder="you@example.com" className="mt-1 h-11 w-full border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500" /></label>
+              <button type="submit" disabled={busy} className="h-11 w-full bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">{busy ? "Sending..." : "Send sign-in code"}</button>
+              {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+            </form> : <form className="mt-4 space-y-4" onSubmit={verifyOtp}>
+              <label className="block text-sm font-medium text-slate-700">Email or verified mobile number<input name="identifier" type="text" required autoComplete="username" className="mt-1 h-11 w-full border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500" /></label>
+              <label className="block text-sm font-medium text-slate-700">Sign-in code<input name="code" required autoComplete="one-time-code" className="mt-1 h-11 w-full border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500" /></label>
+              <label className="block text-sm font-medium text-slate-700">Authenticator code (if enabled)<input name="totp_code" autoComplete="one-time-code" className="mt-1 h-11 w-full border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500" /></label>
+              <label className="flex items-center gap-2 text-sm text-slate-600"><input name="remember_me" type="checkbox" className="h-4 w-4 border-slate-300 text-emerald-600" /> Remember me</label>
+              <button type="submit" disabled={busy} className="h-11 w-full bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">{busy ? "Verifying..." : "Verify and sign in"}</button>
+              <button type="button" onClick={() => setOtpSent(false)} className="text-sm font-semibold text-emerald-800 hover:underline">Request a new code</button>
+              {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+            </form>}
 
             <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
               <div className="h-px flex-1 bg-slate-200" /> OR <div className="h-px flex-1 bg-slate-200" />

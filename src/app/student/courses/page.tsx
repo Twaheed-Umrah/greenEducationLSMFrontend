@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlayCircle, Clock3, BookOpen, Search } from "lucide-react";
-import { courseImages } from "@/lib/data";
-import { Page, resolveMediaUrl } from "@/lib/api";
+import { Page } from "@/lib/api";
+import { BackendImage } from "@/components/BackendImage";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 const tabs = ["In Progress", "Completed", "Not Started", "Archived"] as const;
@@ -31,17 +31,6 @@ type EnrolledCourse = {
   lessons_total: number;
   lessons_done: number;
 };
-
-function courseImage(title: string, thumbnail: string | null) {
-  const resolved = resolveMediaUrl(thumbnail);
-  if (resolved) return resolved;
-  const normalized = title.toLowerCase();
-  if (normalized.includes("auto")) return courseImages.autocad;
-  if (normalized.includes("sketch")) return courseImages.sketchup;
-  if (normalized.includes("render")) return courseImages.rendering;
-  if (normalized.includes("ai")) return courseImages.ai;
-  return courseImages.classroom;
-}
 
 export default function StudentCoursesPage() {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("In Progress");
@@ -76,7 +65,7 @@ export default function StudentCoursesPage() {
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map((c) => (
           <div key={c.enrollment_id} className="overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm">
-            <img src={courseImage(c.course.title, c.course.thumbnail)} alt={c.course.title} className="h-40 w-full object-cover" />
+            <BackendImage src={c.course.thumbnail} alt={c.course.title} className="h-40 w-full object-cover" />
             <div className="p-5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-emerald-700">{c.course.level}</span>

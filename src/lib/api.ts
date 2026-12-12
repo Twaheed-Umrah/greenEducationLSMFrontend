@@ -218,12 +218,28 @@ export function listResults<T>(payload: T[] | Page<T> | { results?: T[] }): T[] 
 
 export const api = {
   auth: {
-    login: (identifier: string, password: string, remember_me: boolean) =>
+    login: (identifier: string, password: string, remember_me: boolean, totp_code = "") =>
       request<{ access: string; refresh: string }>("/auth/login/", {
         method: "POST",
         authenticated: false,
-        body: { identifier, password, remember_me },
+        body: { identifier, password, remember_me, totp_code },
       }),
+    requestLoginOtp: (identifier: string) =>
+      request<{ detail: string }>("/auth/login/otp/request/", {
+        method: "POST",
+        authenticated: false,
+        body: { identifier },
+      }),
+    loginWithOtp: (body: {
+      identifier: string;
+      code: string;
+      totp_code?: string;
+      remember_me: boolean;
+    }) => request<{ access: string; refresh: string }>("/auth/login/otp/verify/", {
+      method: "POST",
+      authenticated: false,
+      body,
+    }),
     register: (body: {
       role: "student";
       name: string;
@@ -257,6 +273,13 @@ export const api = {
       }),
     me: () => request<CurrentUser>("/me/"),
     logout: () => request<{ detail: string }>("/auth/logout/", { method: "POST" }),
+    endImpersonation: () =>
+      request<void>("/auth/impersonation/end/", { method: "POST" }),
+    impersonateUser: (id: number, reason: string) =>
+      request<{ access: string }>(`/admin/users/${id}/impersonate/`, {
+        method: "POST",
+        body: { reason },
+      }),
   },
 };
 

@@ -1,0 +1,16 @@
+"use client";
+
+import { useApiResource } from "@/lib/useApiResource";
+
+type Health = { status: string; checks: Record<string, string>; providers_configured: Record<string, boolean>; backlog: Record<string, number | boolean>; checked_at: string };
+export default function AdminSystemHealthPage() {
+  const resource = useApiResource<Health>("/admin/system-health/");
+  const health = resource.data;
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Platform operations</p><h1 className="mt-1 font-heading text-2xl font-bold text-slate-900">System health</h1><p className="mt-1 text-slate-600">Dependency readiness, provider configuration, and operational backlog. The API deliberately omits secret values and hostnames.</p></div><button type="button" onClick={() => void resource.reload()} className="border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">Refresh checks</button></header>
+      {resource.loading && <p role="status" className="text-sm text-slate-500">Checking platform dependencies…</p>}{resource.error && <p role="alert" className="border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{resource.error}</p>}
+      {health && <><div className={`border p-4 ${health.status === "ok" ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}><p className="text-xs font-semibold uppercase text-slate-600">Overall status</p><p className="mt-1 text-2xl font-bold capitalize">{health.status}</p><p className="mt-1 text-xs text-slate-600">Checked {new Date(health.checked_at).toLocaleString()}</p></div><div className="grid gap-5 lg:grid-cols-2"><section className="space-y-3"><h2 className="font-heading text-lg font-bold text-slate-900">Dependencies</h2>{Object.entries(health.checks).map(([name, value]) => <div key={name} className="flex justify-between border border-slate-200 bg-white p-4"><span className="capitalize text-slate-700">{name.replaceAll("_", " ")}</span><span className={`font-semibold ${value === "up" ? "text-emerald-700" : "text-rose-700"}`}>{value}</span></div>)}</section><section className="space-y-3"><h2 className="font-heading text-lg font-bold text-slate-900">Configured providers</h2>{Object.entries(health.providers_configured).map(([name, configured]) => <div key={name} className="flex justify-between border border-slate-200 bg-white p-4"><span className="capitalize text-slate-700">{name.replaceAll("_", " ")}</span><span className={configured ? "font-semibold text-emerald-700" : "text-slate-500"}>{configured ? "Configured" : "Not configured"}</span></div>)}</section></div><section className="space-y-3"><h2 className="font-heading text-lg font-bold text-slate-900">Backlog indicators</h2><div className="grid gap-3 sm:grid-cols-3">{Object.entries(health.backlog).map(([name, value]) => <article key={name} className="border border-slate-200 bg-white p-4"><p className="text-xs capitalize text-slate-500">{name.replaceAll("_", " ")}</p><p className="mt-1 text-xl font-bold text-slate-900">{typeof value === "boolean" ? value ? "Enabled" : "Disabled" : value}</p></article>)}</div></section></>}
+    </div>
+  );
+}

@@ -12,7 +12,6 @@ import {
   PlayCircle,
   Bell,
 } from "lucide-react";
-import { courseImages } from "@/lib/data";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 type StudentDashboardData = {
@@ -72,7 +71,6 @@ export default function StudentDashboardPage() {
             </div>
           </div>
           <div className="hidden lg:block">
-            <img src="https://images.pexels.com/photos/37476297/pexels-photo-37476297.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200" alt="Learning" className="h-44 w-64 rounded-none object-cover shadow-md ring-4 ring-white" />
             <div className="mt-2 text-right font-heading text-sm font-semibold text-emerald-700">Small Steps,<br/>Big Goals</div>
           </div>
         </div>
@@ -89,7 +87,6 @@ export default function StudentDashboardPage() {
             <div className="mt-4 grid gap-4 md:grid-cols-3">
               {studentCourses.map((c) => (
                 <div key={c.enrollment_id} className="overflow-hidden rounded-none border border-slate-200">
-                  <img src={courseImages.classroom} alt={c.title} className="h-32 w-full object-cover" />
                   <div className="p-4">
                     <h3 className="font-heading text-sm font-semibold text-slate-900 line-clamp-1">{c.title}</h3>
                     <p className="mt-1 text-xs text-slate-500 line-clamp-2">Continue your course and keep your learning progress up to date.</p>
@@ -189,7 +186,6 @@ export default function StudentDashboardPage() {
             <div className="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10 blur-xl" />
             <p className="font-heading text-lg font-bold leading-snug">Future belongs to those who keep learning.</p>
             <p className="mt-2 text-sm text-emerald-50/90">Keep up the momentum — you&apos;re building skills that matter.</p>
-            <img src={courseImages.interior} alt="Inspiration" className="mt-4 h-28 w-full rounded-none object-cover opacity-90" />
           </section>
         </div>
       </div>

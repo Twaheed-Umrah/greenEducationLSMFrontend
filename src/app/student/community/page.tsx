@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, ThumbsUp, Search, Plus, X } from "lucide-react";
+import { Flag, MessageSquare, ThumbsUp, Search, Plus, X } from "lucide-react";
 import { listResults, request, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
@@ -22,6 +22,8 @@ type Discussion = {
   created_at: string;
 };
 type DiscussionDetail = Discussion & { replies: Reply[] };
+type ReportTarget = { type: "discussion" | "reply"; id: number };
+const reportReasons = ["spam", "abuse", "off_topic", "other"] as const;
 
 export default function CommunityPage() {
   const courseResource = useApiResource<Page<MyCourse> | MyCourse[]>("/my-courses/");
@@ -36,6 +38,9 @@ export default function CommunityPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [reportReason, setReportReason] = useState<(typeof reportReasons)[number]>("other");
+  const [reportDetails, setReportDetails] = useState("");
   const course = courses.find((item) => String(item.course.id) === selectedCourseId) ?? courses[0];
   const query = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : "";
   const discussionsResource = useApiResource<Page<Discussion> | Discussion[]>(
@@ -113,6 +118,27 @@ export default function CommunityPage() {
     }
   }
 
+  async function submitReport(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reportTarget) return;
+    setBusy(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await request(`/learn/${reportTarget.type === "discussion" ? "discussions" : "replies"}/${reportTarget.id}/report/`, {
+        method: "POST",
+        body: { reason: reportReason, details: reportDetails.trim() },
+      });
+      setReportTarget(null);
+      setReportDetails("");
+      setActionMessage("Report submitted for course staff review.");
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Unable to submit your report.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -167,7 +193,8 @@ export default function CommunityPage() {
           <section className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-none bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3"><div><h2 className="font-heading text-lg font-bold text-slate-900">{detailResource.data?.title ?? "Discussion"}</h2><p className="text-sm text-slate-500">{detailResource.data?.author.name}</p></div><button type="button" onClick={() => setSelectedDiscussionId(null)} aria-label="Close discussion" className="rounded-none p-2 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
             <div className="mt-4"><RequestNotice loading={detailResource.loading} error={detailResource.error} /></div>
-            {detailResource.data && <><p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{detailResource.data.body}</p><div className="mt-5 space-y-3">{detailResource.data.replies.map((item) => <article key={item.id} className="border-l-2 border-emerald-200 pl-4"><p className="text-xs font-semibold text-slate-500">{item.author.name} · {new Date(item.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.body}</p><button type="button" onClick={() => toggleReplyUpvote(item)} className="mt-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-emerald-700"><ThumbsUp className="h-3.5 w-3.5" />{item.upvote_count}</button></article>)}{detailResource.data.replies.length === 0 && <p className="text-sm text-slate-500">No replies yet.</p>}</div>
+            {detailResource.data && <><p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{detailResource.data.body}</p><button type="button" onClick={() => { setReportTarget({ type: "discussion", id: detailResource.data!.id }); setReportReason("other"); setReportDetails(""); }} className="mt-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-700"><Flag className="h-3.5 w-3.5" />Report discussion</button><div className="mt-5 space-y-3">{detailResource.data.replies.map((item) => <article key={item.id} className="border-l-2 border-emerald-200 pl-4"><p className="text-xs font-semibold text-slate-500">{item.author.name} · {new Date(item.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.body}</p><div className="flex items-center gap-4"><button type="button" onClick={() => toggleReplyUpvote(item)} className="mt-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-emerald-700"><ThumbsUp className="h-3.5 w-3.5" />{item.upvote_count}</button><button type="button" onClick={() => { setReportTarget({ type: "reply", id: item.id }); setReportReason("other"); setReportDetails(""); }} className="mt-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-700"><Flag className="h-3.5 w-3.5" />Report reply</button></div></article>)}{detailResource.data.replies.length === 0 && <p className="text-sm text-slate-500">No replies yet.</p>}</div>
+              {reportTarget && <form onSubmit={submitReport} className="mt-4 space-y-3 border border-rose-100 bg-rose-50/50 p-4"><h3 className="text-sm font-semibold text-slate-900">Report {reportTarget.type}</h3><label className="block text-xs font-medium text-slate-700">Reason<select value={reportReason} onChange={(event) => setReportReason(event.target.value as (typeof reportReasons)[number])} className="mt-1 h-9 w-full border border-slate-200 bg-white px-2 text-sm">{reportReasons.map((reason) => <option key={reason} value={reason}>{reason.replaceAll("_", " ")}</option>)}</select></label><label className="block text-xs font-medium text-slate-700">Additional details (optional)<textarea maxLength={500} rows={2} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} className="mt-1 w-full border border-slate-200 bg-white p-2 text-sm" /></label><div className="flex justify-end gap-2"><button type="button" onClick={() => setReportTarget(null)} className="border border-slate-300 px-3 py-1.5 text-xs">Cancel</button><button type="submit" disabled={busy} className="bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Submitting..." : "Submit report"}</button></div></form>}
               <form onSubmit={postReply} className="mt-5 border-t border-slate-100 pt-4"><label className="block text-sm font-medium text-slate-700">Your reply<textarea required maxLength={5000} rows={3} value={reply} onChange={(event) => setReply(event.target.value)} className="mt-1 w-full rounded-none border border-slate-200 p-3 text-sm" /></label><button disabled={busy} className="mt-3 rounded-none bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Posting..." : "Post reply"}</button></form>
             </>}
           </section>

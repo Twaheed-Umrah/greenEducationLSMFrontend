@@ -1,80 +1,117 @@
-import Link from "next/link";
-import { Globe, Mail } from "lucide-react";
-import { Logo } from "@/components/Logo";
+"use client";
 
-function SocialIcon({ label }: { label: string }) {
-  return (
-    <a
-      href="#"
-      aria-label={label}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-slate-800 text-xs font-semibold text-slate-400 hover:border-emerald-500 hover:text-white"
-    >
-      {label.slice(0, 2)}
-    </a>
-  );
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Logo } from "@/components/Logo";
+import { request } from "@/lib/api";
+import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+
+type MenuItem = { label: string; url: string; children?: MenuItem[] };
+type Menus = {
+  footer?: {
+    items: MenuItem[];
+    footer_text: string;
+    social_links: Record<string, string>;
+  };
+};
+
+function FooterLink({ item }: { item: MenuItem }) {
+  if (!item.url) return <span className="text-sm text-slate-600">{item.label}</span>;
+  if (/^https:\/\//i.test(item.url)) {
+    return <a href={item.url} className="text-sm text-slate-600 hover:text-emerald-700">{item.label}</a>;
+  }
+  return <Link href={item.url || "/"} className="text-sm text-slate-600 hover:text-emerald-700">{item.label}</Link>;
 }
 
 export function Footer() {
+  const { data: menus, loading, error } = useApiResource<Menus>("/cms/menus/", false);
+  const [email, setEmail] = useState("");
+  const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const footer = menus?.footer;
+  const quickLinks = footer?.items.filter((item) => !item.children?.length) ?? [];
+  const linkGroups = footer?.items.filter((item) => item.children?.length) ?? [];
+
+  async function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("");
+    setSubmitting(true);
+    try {
+      const response = await request<{ detail: string }>("/cms/newsletter/subscribe/", {
+        method: "POST",
+        authenticated: false,
+        body: { email },
+      });
+      setEmail("");
+      setNotice(response.detail);
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Unable to submit your subscription.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
-    <footer className="border-t border-slate-200 bg-slate-950 text-slate-300">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-5 lg:px-8">
-        <div className="lg:col-span-2">
-          <Logo light />
-          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-400">
-            Green Education helps learners master in-demand skills with practical courses, expert instructors, and industry-ready projects.
-          </p>
-          <div className="mt-5 flex gap-3">
-            {['Fb', 'Ig', 'Yt', 'In'].map((label) => (
-              <SocialIcon key={label} label={label} />
+    <footer className="border-t border-slate-200 bg-white text-slate-700">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div>
+          <Logo />
+          {footer?.footer_text && <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">{footer.footer_text}</p>}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {Object.entries(footer?.social_links ?? {}).map(([label, url]) => (
+              <a key={label} href={url} aria-label={label} className="inline-flex h-9 min-w-9 items-center justify-center rounded-full border border-slate-200 px-2 text-xs font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700">
+                {label.slice(0, 2)}
+              </a>
             ))}
-            <a href="#" aria-label="Website" className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-slate-800 text-slate-400 hover:border-emerald-500 hover:text-white"><Globe className="h-4 w-4" /></a>
-            <a href="mailto:hello@greeneducation.com" aria-label="Email" className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-slate-800 text-slate-400 hover:border-emerald-500 hover:text-white"><Mail className="h-4 w-4" /></a>
           </div>
         </div>
         <div>
-          <h4 className="font-heading text-sm font-semibold text-white">Quick Links</h4>
-          <ul className="mt-4 space-y-2 text-sm">
-            {[
-              ["Home", "/"],
-              ["Courses", "/courses"],
-              ["Projects", "/projects"],
-              ["About Us", "/about"],
-              ["Contact", "/contact"],
-            ].map(([label, href]) => (
-              <li key={label}><Link href={href} className="hover:text-white">{label}</Link></li>
-            ))}
-          </ul>
+          <h2 className="font-heading text-sm font-semibold text-slate-900">Quick Links</h2>
+          {loading && <p className="mt-4 text-sm text-slate-500">Loading links...</p>}
+          {error && <RequestNotice loading={false} error={error} />}
+          {!loading && !error && (
+            <ul className="mt-4 space-y-2">
+              {quickLinks.map((item) => (
+                <li key={`${item.label}-${item.url}`}><FooterLink item={item} /></li>
+              ))}
+            </ul>
+          )}
         </div>
+        {linkGroups.map((group) => (
+          <div key={`${group.label}-${group.url}`}>
+            <h2 className="font-heading text-sm font-semibold text-slate-900">{group.label}</h2>
+            <ul className="mt-4 space-y-2">
+              {group.children?.map((item) => (
+                <li key={`${item.label}-${item.url}`}><FooterLink item={item} /></li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <div>
-          <h4 className="font-heading text-sm font-semibold text-white">Support</h4>
-          <ul className="mt-4 space-y-2 text-sm">
-            {[
-              ["FAQs", "/faqs"],
-              ["Terms & Conditions", "/terms-and-conditions"],
-              ["Privacy Policy", "/privacy-policy"],
-              ["Refund Policy", "/refund-policy"],
-              ["Help Center", "/help-center"],
-            ].map(([label, href]) => (
-              <li key={label}><Link href={href} className="hover:text-white">{label}</Link></li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h4 className="font-heading text-sm font-semibold text-white">Stay Connected</h4>
-          <p className="mt-4 text-sm text-slate-400">Get course updates, tips, and offers in your inbox.</p>
-          <form className="mt-4 flex gap-2" action="#">
-            <input type="email" placeholder="Enter your email" className="w-full rounded-none border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
-            <button type="submit" className="rounded-none bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">→</button>
+          <h2 className="font-heading text-sm font-semibold text-slate-900">Stay Connected</h2>
+          <p className="mt-3 text-sm text-slate-600">Subscribe for platform updates.</p>
+          <form className="mt-4 flex gap-2" onSubmit={(event) => void subscribe(event)}>
+            <label htmlFor="newsletter-email" className="sr-only">Email address</label>
+            <input
+              id="newsletter-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Your email address"
+              className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+            />
+            <button type="submit" disabled={submitting} aria-label="Subscribe" className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">
+              {submitting ? "..." : "→"}
+            </button>
           </form>
+          {notice && <p role="status" className="mt-2 text-xs text-slate-600">{notice}</p>}
         </div>
       </div>
-      <div className="border-t border-slate-800">
+      <div className="border-t border-slate-100">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} Green Education. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <p>Better Skills. A Greener Future.</p>
-            <Link href="/login/teacher" className="text-slate-500 hover:text-slate-300">Staff access</Link>
-          </div>
+          <p>© {new Date().getFullYear()} Green Education.</p>
+          <Link href="/login/teacher" className="text-slate-500 hover:text-emerald-700">Staff access</Link>
         </div>
       </div>
     </footer>

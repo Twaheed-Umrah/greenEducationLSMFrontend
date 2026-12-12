@@ -20,10 +20,10 @@ export default function HelpCenterPage() {
         <div className="border border-slate-200 bg-white p-6 shadow-sm">
           <Mail className="h-6 w-6 text-emerald-700" />
           <h2 className="mt-4 font-heading text-lg font-semibold text-slate-900">Contact support</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Email us with details about the page or course you need help with.</p>
-          <a href="mailto:hello@greeneducation.com" className="mt-4 inline-flex text-sm font-semibold text-emerald-700 hover:text-emerald-800">
-            hello@greeneducation.com
-          </a>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Send our team a message with details about the page or course you need help with.</p>
+          <Link href="/contact" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+            Contact support <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
     </PublicContentPage>

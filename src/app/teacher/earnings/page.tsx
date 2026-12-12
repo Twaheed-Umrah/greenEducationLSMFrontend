@@ -34,6 +34,7 @@ type Payout = {
   net_amount: string;
   status: string;
   requested_at: string;
+  reject_reason: string;
   paid_at: string | null;
   payment_reference: string;
 };
@@ -52,6 +53,12 @@ export default function EarningsPage() {
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selectedPayoutId, setSelectedPayoutId] = useState<number | null>(null);
+  const payoutDetailResource = useApiResource<Payout & { statement: Record<string, unknown> }>(
+    selectedPayoutId ? `/teacher/payouts/${selectedPayoutId}/` : null,
+    true,
+    Boolean(selectedPayoutId),
+  );
 
   const earnings = listResults(earningsResource.data ?? []);
   const payouts = listResults(payoutsResource.data ?? []);
@@ -84,6 +91,18 @@ export default function EarningsPage() {
       await downloadFile("/teacher/earnings/export/?fmt=csv", "teacher-earnings.csv");
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : "Unable to download the earnings statement.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportPayout(payout: Payout) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await downloadFile(`/teacher/payouts/${payout.id}/export/?fmt=csv`, `payout-${payout.id}.csv`);
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Unable to download the payout statement.");
     } finally {
       setBusy(false);
     }
@@ -163,6 +182,10 @@ export default function EarningsPage() {
                   <div><p className="text-slate-400">Net</p><p className="font-medium text-slate-800">{money(payout.net_amount)}</p></div>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">{new Date(payout.requested_at).toLocaleDateString()}{payout.payment_reference ? ` · Ref: ${payout.payment_reference}` : ""}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => setSelectedPayoutId(payout.id)} className="border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">View statement</button>
+                  <button type="button" disabled={busy} onClick={() => void exportPayout(payout)} className="border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Export CSV</button>
+                </div>
               </div>
             ))}
             {payouts.length === 0 && !payoutsResource.loading && !payoutsResource.error &&
@@ -170,6 +193,7 @@ export default function EarningsPage() {
           </div>
         </section>
       </div>
+      {selectedPayoutId && <div role="dialog" aria-modal="true" aria-label="Payout statement details" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"><section className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-none bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 className="font-heading text-lg font-bold text-slate-900">Payout statement #{selectedPayoutId}</h2><p className="text-sm text-slate-500">The server masks sensitive bank details.</p></div><button type="button" onClick={() => setSelectedPayoutId(null)} className="text-sm font-semibold text-blue-700">Close</button></div><div className="mt-4"><RequestNotice loading={payoutDetailResource.loading} error={payoutDetailResource.error} /></div>{payoutDetailResource.data && <div className="mt-4 space-y-3"><p className="text-sm capitalize text-slate-700">{payoutDetailResource.data.status} · requested {new Date(payoutDetailResource.data.requested_at).toLocaleString()}</p><div className="grid grid-cols-3 gap-3 text-sm"><p>Gross {money(payoutDetailResource.data.gross_amount)}</p><p>TDS {money(payoutDetailResource.data.tds_amount)}</p><p>Net {money(payoutDetailResource.data.net_amount)}</p></div>{payoutDetailResource.data.reject_reason && <p className="text-sm text-rose-700">Rejection: {payoutDetailResource.data.reject_reason}</p>}{payoutDetailResource.data.payment_reference && <p className="text-sm text-slate-600">Reference: {payoutDetailResource.data.payment_reference}</p>}<pre className="overflow-auto border border-slate-100 bg-slate-50 p-3 text-xs">{JSON.stringify(payoutDetailResource.data.statement, null, 2)}</pre></div>}</section></div>}
     </div>
   );
 }

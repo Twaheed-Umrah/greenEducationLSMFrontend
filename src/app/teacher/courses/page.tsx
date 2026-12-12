@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { PlusCircle, Edit, Send, Copy, Trash2 } from "lucide-react";
-import { courseImages } from "@/lib/data";
-import { listResults, request, resolveMediaUrl, type Page } from "@/lib/api";
+import { PlusCircle, Edit, Send, Copy, Trash2, History, CircleHelp, Globe2, Users } from "lucide-react";
+import { listResults, request, type Page } from "@/lib/api";
+import { BackendImage } from "@/components/BackendImage";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 type TeacherCourse = {
@@ -95,7 +95,7 @@ export default function TeacherCoursesPage() {
                 <tr key={c.id} className="hover:bg-slate-50/50">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <img src={resolveMediaUrl(c.thumbnail) || courseImages.classroom} alt={c.title} className="h-12 w-16 rounded-none object-cover" />
+                      <BackendImage src={c.thumbnail} alt={c.title} className="h-12 w-16 rounded-none object-cover" />
                       <div>
                         <p className="font-medium text-slate-900">{c.title}</p>
                         <p className="text-xs capitalize text-slate-500">{c.level}</p>
@@ -114,6 +114,18 @@ export default function TeacherCoursesPage() {
                     <div className="inline-flex items-center gap-1">
                       <Link href={`/teacher/courses/create?id=${c.id}`} className="rounded-none p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Edit & Upload Content">
                         <Edit className="h-4 w-4" />
+                      </Link>
+                      <Link href={`/teacher/courses/${c.id}/versions`} className="rounded-none p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Version history" aria-label={`Version history for ${c.title}`}>
+                        <History className="h-4 w-4" />
+                      </Link>
+                      <Link href={`/teacher/courses/${c.id}/faqs`} className="rounded-none p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Manage FAQs" aria-label={`Manage FAQs for ${c.title}`}>
+                        <CircleHelp className="h-4 w-4" />
+                      </Link>
+                      <Link href={`/teacher/courses/${c.id}/regional-prices`} className="rounded-none p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Regional prices" aria-label={`Regional prices for ${c.title}`}>
+                        <Globe2 className="h-4 w-4" />
+                      </Link>
+                      <Link href={`/teacher/courses/${c.id}/staff`} className="rounded-none p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Manage course staff" aria-label={`Manage course staff for ${c.title}`}>
+                        <Users className="h-4 w-4" />
                       </Link>
                       {(c.status === "draft" || c.status === "rejected") && (
                         <button type="button" disabled={busyId === c.id} onClick={() => void runAction(c.id, "submit")} className="rounded-none p-2 text-blue-600 hover:bg-blue-50 disabled:opacity-50" title="Submit for Review">

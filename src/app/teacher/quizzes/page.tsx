@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Send, CheckCircle2 } from "lucide-react";
 import { listResults, request, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
@@ -46,7 +47,6 @@ export default function TeacherQuizzesPage() {
 
   const [quizForm, setQuizForm] = useState({ title: "", duration_minutes: "30", pass_percent: "60" });
   const [qForm, setQForm] = useState({ text: "", optA: "", optB: "", optC: "", optD: "", correct: "0", marks: "1" });
-  const [selectedQuizId, setSelectedQuizId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
 
   async function createQuiz(e: React.FormEvent) {
@@ -192,9 +192,7 @@ export default function TeacherQuizzesPage() {
                 <button type="button" onClick={() => void togglePublish(q)} className="bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">
                   <Send className="mr-1 inline h-3.5 w-3.5" /> {q.is_published ? "Unpublish" : "Publish"}
                 </button>
-                <button type="button" onClick={() => setSelectedQuizId(selectedQuizId === q.id ? null : q.id)} className="border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">
-                  {selectedQuizId === q.id ? "Selected" : "Inspect"}
-                </button>
+                <Link href={`/teacher/quizzes/${q.id}`} className="border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50">Manage</Link>
               </div>
             </div>
           ))}
@@ -208,9 +206,9 @@ export default function TeacherQuizzesPage() {
         ) : (
           <ul className="mt-3 divide-y divide-slate-100 text-sm">
             {queue.map((a) => (
-              <li key={a.id} className="flex items-center justify-between py-2.5">
+              <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span>{a.quiz_title} — {a.user_name} ({a.user_email})</span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"><CheckCircle2 className="h-3.5 w-3.5" /> {a.status}</span>
+                <Link href={`/teacher/attempts/${a.id}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-amber-700 hover:underline"><CheckCircle2 className="h-3.5 w-3.5" /> {a.status} · Review</Link>
               </li>
             ))}
           </ul>

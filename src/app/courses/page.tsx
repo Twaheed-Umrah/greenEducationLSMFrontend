@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, Star, Clock3 } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
-import { courseImages } from "@/lib/data";
-import { Page, resolveMediaUrl } from "@/lib/api";
+import { Page } from "@/lib/api";
+import { BackendImage } from "@/components/BackendImage";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 import { WishlistToggle } from "@/components/WishlistToggle";
 
@@ -38,21 +38,13 @@ function durationLabel(minutes: number) {
   return hours ? `${hours}h${remaining ? ` ${remaining}m` : ""}` : `${remaining}m`;
 }
 
-function imageFor(category: string | undefined) {
-  const key = category?.toLowerCase() ?? "";
-  if (key.includes("auto")) return courseImages.autocad;
-  if (key.includes("sketch")) return courseImages.sketchup;
-  if (key.includes("render")) return courseImages.rendering;
-  if (key.includes("ai")) return courseImages.ai;
-  if (key.includes("interior")) return courseImages.interior;
-  return courseImages.classroom;
-}
-
 export default function CoursesPage() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
   const [level, setLevel] = useState("All Levels");
   const [sort, setSort] = useState("popular");
+  const [compareIds, setCompareIds] = useState<number[]>([]);
+  const [compareMessage, setCompareMessage] = useState("");
   const query = new URLSearchParams();
   if (q.trim()) query.set("q", q.trim());
   if (cat !== "All") query.set("category", cat);
@@ -69,6 +61,19 @@ export default function CoursesPage() {
   );
 
   const filtered = coursePage?.results ?? [];
+
+  function toggleCompare(courseId: number) {
+    setCompareMessage("");
+    if (compareIds.includes(courseId)) {
+      setCompareIds(compareIds.filter((id) => id !== courseId));
+      return;
+    }
+    if (compareIds.length >= 4) {
+      setCompareMessage("Choose up to four courses to compare.");
+      return;
+    }
+    setCompareIds([...compareIds, courseId]);
+  }
 
   return (
     <PublicLayout>
@@ -100,15 +105,19 @@ export default function CoursesPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-5 flex items-center justify-between text-sm text-slate-600">
-          <p>Showing <span className="font-semibold text-slate-900">{coursePage?.count ?? 0}</span> courses</p>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-none border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-emerald-500">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+          <div><p>Showing <span className="font-semibold text-slate-900">{coursePage?.count ?? 0}</span> courses</p>{compareMessage && <p role="alert" className="mt-1 text-xs text-rose-700">{compareMessage}</p>}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {compareIds.length >= 2 && <Link href={`/courses/compare?ids=${compareIds.join(",")}`} className="bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Compare {compareIds.length} courses</Link>}
+            <Link href="/bundles" className="border border-emerald-700 px-3 py-2 text-xs font-semibold text-emerald-800">Browse bundles</Link>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-none border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-emerald-500">
             <option value="popular">Sort: Most Popular</option>
             <option value="newest">Newest</option>
             <option value="rating">Highest Rated</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
-          </select>
+            </select>
+          </div>
         </div>
         <RequestNotice loading={loading} error={error} />
         {filtered.length === 0 ? (
@@ -118,7 +127,7 @@ export default function CoursesPage() {
             {filtered.map((course) => (
               <div key={course.id} className="group flex flex-col overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                 <div className="relative">
-                  <img src={resolveMediaUrl(course.thumbnail) || imageFor(course.category?.name)} alt={course.title} className="h-44 w-full object-cover" />
+                  <BackendImage src={course.thumbnail} alt={course.title} className="h-44 w-full object-cover" />
                   {course.is_featured && <span className="absolute left-3 top-3 rounded-none bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm">Featured</span>}
                   <WishlistToggle courseId={course.id} />
                 </div>
@@ -129,11 +138,14 @@ export default function CoursesPage() {
                   </div>
                   <h3 className="mt-2 font-heading text-base font-semibold leading-snug text-slate-900">{course.title}</h3>
                   <p className="mt-1 text-sm text-slate-500 line-clamp-2">{course.subtitle}</p>
-                  <p className="mt-2 text-xs text-slate-500">By <span className="font-medium text-slate-700">{course.teacher?.name ?? "Green Education"}</span></p>
+                  <p className="mt-2 text-xs text-slate-500">By {course.teacher?.slug ? <Link href={`/teachers/${course.teacher.slug}`} className="font-medium text-emerald-800 hover:underline">{course.teacher.name}</Link> : <span className="font-medium text-slate-700">{course.teacher?.name ?? "Green Education"}</span>}</p>
                   <div className="mt-3 flex items-center gap-4 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{durationLabel(course.duration_minutes)}</span>
                     <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /><span className="font-semibold text-slate-700">{Number(course.rating_avg).toFixed(1)} ({course.rating_count})</span></span>
                   </div>
+                  <button type="button" aria-pressed={compareIds.includes(course.id)} onClick={() => toggleCompare(course.id)} className={`mt-3 self-start border px-3 py-1.5 text-xs font-semibold ${compareIds.includes(course.id) ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600 hover:border-emerald-400"}`}>
+                    {compareIds.includes(course.id) ? "Remove from comparison" : "Add to comparison"}
+                  </button>
                   <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                     <div>
                       <span className="font-heading text-lg font-bold text-slate-900">₹{course.display_price}</span>
