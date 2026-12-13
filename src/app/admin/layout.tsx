@@ -31,6 +31,7 @@ import {
   FileWarning,
   CalendarClock,
   Activity,
+  ShieldCheck,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
 
@@ -71,6 +72,7 @@ const navItems: NavItem[] = [
   { label: "Content studio", href: "/admin/cms", icon: Newspaper },
   { label: "Support Tickets", href: "/admin/support", icon: LifeBuoy },
   { label: "Settings", href: "/admin/settings", icon: Settings },
+  { label: "Security & 2FA", href: "/admin/security", icon: ShieldCheck },
   { label: "Maintenance Mode", href: "/admin/operations/maintenance", icon: Settings },
   { label: "Outbound Webhooks", href: "/admin/operations/webhooks", icon: Send },
   { label: "Integration API Keys", href: "/admin/operations/api-keys", icon: KeyRound },
