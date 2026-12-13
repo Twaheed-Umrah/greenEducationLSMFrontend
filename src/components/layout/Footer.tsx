@@ -29,8 +29,28 @@ export function Footer() {
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const footer = menus?.footer;
-  const quickLinks = footer?.items.filter((item) => !item.children?.length) ?? [];
-  const linkGroups = footer?.items.filter((item) => item.children?.length) ?? [];
+  const fallbackQuickLinks: MenuItem[] = [
+    { label: "Home", url: "/" },
+    { label: "Courses", url: "/courses" },
+    { label: "Projects", url: "/projects" },
+    { label: "About Us", url: "/about" },
+    { label: "Contact", url: "/contact" },
+  ];
+  const fallbackGroups: MenuItem[] = [
+    {
+      label: "Support",
+      url: "",
+      children: [
+        { label: "FAQs", url: "/faqs" },
+        { label: "Help Center", url: "/help-center" },
+        { label: "Terms & Conditions", url: "/terms-and-conditions" },
+        { label: "Privacy Policy", url: "/privacy-policy" },
+        { label: "Refund Policy", url: "/refund-policy" },
+      ],
+    },
+  ];
+  const quickLinks = footer?.items?.filter((item) => !item.children?.length) ?? fallbackQuickLinks;
+  const linkGroups = footer?.items?.filter((item) => item.children?.length) ?? fallbackGroups;
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

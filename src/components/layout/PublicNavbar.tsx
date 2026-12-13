@@ -33,10 +33,15 @@ export function PublicNavbar() {
   const { user, loading: authLoading, signOut } = useAuth();
   const items = menus?.header?.items ?? [];
   const defaultItems: MenuItem[] = [
+    { label: "Home", url: "/" },
+    { label: "Courses", url: "/courses" },
+    { label: "Projects", url: "/projects" },
+    { label: "About Us", url: "/about" },
+    { label: "Contact", url: "/contact" },
     { label: "Bundles", url: "/bundles" },
     { label: "Blog", url: "/blog" },
   ].filter((defaultItem) => !items.some((item) => item.url === defaultItem.url));
-  const navigationItems = [...items, ...defaultItems];
+  const navigationItems = items.length ? [...items, ...defaultItems] : defaultItems;
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/95 backdrop-blur">
