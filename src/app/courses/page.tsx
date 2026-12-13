@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, SlidersHorizontal, Star, Clock3 } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
-import { Page } from "@/lib/api";
+import { Page, request } from "@/lib/api";
 import { BackendImage } from "@/components/BackendImage";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 import { WishlistToggle } from "@/components/WishlistToggle";
@@ -29,6 +29,7 @@ type CourseCard = {
 };
 
 type Category = { id: number; name: string; slug: string };
+type CourseSuggestion = { title: string; slug: string };
 const levels = ["All Levels", "beginner", "intermediate", "advanced"];
 
 function durationLabel(minutes: number) {
@@ -45,6 +46,43 @@ export default function CoursesPage() {
   const [sort, setSort] = useState("popular");
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [compareMessage, setCompareMessage] = useState("");
+  const [suggestions, setSuggestions] = useState<CourseSuggestion[]>([]);
+  const [suggestionError, setSuggestionError] = useState("");
+  const [suggestionErrorFor, setSuggestionErrorFor] = useState("");
+  const [suggestionsFor, setSuggestionsFor] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchTerm = q.trim();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    let active = true;
+    if (debouncedSearch.length < 2) return;
+    void request<CourseSuggestion[]>(`/courses/suggest/?q=${encodeURIComponent(debouncedSearch)}`, { authenticated: false })
+      .then((result) => {
+        if (active) {
+          setSuggestions(result);
+          setSuggestionsFor(debouncedSearch);
+          setSuggestionError("");
+          setSuggestionErrorFor("");
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setSuggestionError(reason instanceof Error ? reason.message : "Course suggestions are unavailable.");
+          setSuggestionErrorFor(debouncedSearch);
+          setSuggestionsFor(debouncedSearch);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [debouncedSearch]);
+
   const query = new URLSearchParams();
   if (q.trim()) query.set("q", q.trim());
   if (cat !== "All") query.set("category", cat);
@@ -85,7 +123,8 @@ export default function CoursesPage() {
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search courses, skills, instructors..." className="h-11 w-full rounded-none border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-emerald-500" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => window.setTimeout(() => setSearchFocused(false), 120)} role="combobox" aria-autocomplete="list" aria-expanded={searchFocused && searchTerm.length >= 2} aria-controls="course-suggestions" placeholder="Search courses, skills, instructors..." className="h-11 w-full rounded-none border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-emerald-500" />
+              {searchFocused && searchTerm.length >= 2 && <div id="course-suggestions" role="listbox" className="absolute inset-x-0 top-full z-20 border border-slate-200 bg-white shadow-lg">{debouncedSearch !== searchTerm || suggestionsFor !== searchTerm ? <p role="status" className="px-4 py-3 text-sm text-slate-500">Finding courses...</p> : suggestionErrorFor === searchTerm ? <p role="alert" className="px-4 py-3 text-sm text-rose-700">{suggestionError}</p> : suggestions.length > 0 ? suggestions.map((suggestion) => <Link key={suggestion.slug} role="option" aria-selected="false" href={`/courses/${suggestion.slug}`} className="block border-b border-slate-100 px-4 py-3 text-sm text-slate-700 last:border-0 hover:bg-emerald-50 hover:text-emerald-800">{suggestion.title}</Link>) : <p className="px-4 py-3 text-sm text-slate-500">No matching course suggestions.</p>}</div>}
             </div>
             <div className="flex gap-2">
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="h-11 rounded-none border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500">

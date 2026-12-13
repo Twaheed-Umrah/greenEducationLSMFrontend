@@ -18,6 +18,7 @@ type Student = {
   enrolled_at: string;
 };
 type StudentDetail = {
+  id: number;
   user: { name: string; email: string };
   status: string;
   progress_percent: string;
@@ -37,6 +38,8 @@ export default function TeacherStudentsPage() {
   const [status, setStatus] = useState("");
   const [messageOpen, setMessageOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [nudgeMessage, setNudgeMessage] = useState("");
+  const [removeReason, setRemoveReason] = useState("");
   const [selectedEnrollmentId, setSelectedEnrollmentId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -56,6 +59,7 @@ export default function TeacherStudentsPage() {
     true,
     Boolean(course && selectedEnrollmentId),
   );
+  const detail = detailResource.data?.id === selectedEnrollmentId ? detailResource.data : null;
   const students = listResults(studentsResource.data ?? []);
 
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
@@ -92,6 +96,50 @@ export default function TeacherStudentsPage() {
     }
   }
 
+  async function nudgeStudent() {
+    if (!course || !selectedEnrollmentId || !detail || detail.status !== "active") return;
+    setBusy(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await request(`/teacher/courses/${course.id}/students/${selectedEnrollmentId}/nudge/`, {
+        method: "POST",
+        body: { message: nudgeMessage.trim() },
+      });
+      setActionMessage("Study reminder sent.");
+      setNudgeMessage("");
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Unable to send a reminder.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeStudent() {
+    if (!course || !selectedEnrollmentId || !detail || detail.status !== "active" || !removeReason.trim()) {
+      setActionError("Provide a reason before removing this learner.");
+      return;
+    }
+    if (!window.confirm("Remove this learner from the course? This revokes their course access.")) return;
+    setBusy(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await request(`/teacher/courses/${course.id}/students/${selectedEnrollmentId}/remove/`, {
+        method: "POST",
+        body: { reason: removeReason.trim() },
+      });
+      setActionMessage("Learner removed and course access revoked.");
+      setRemoveReason("");
+      setSelectedEnrollmentId(null);
+      await studentsResource.reload();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Unable to remove this learner.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -113,7 +161,7 @@ export default function TeacherStudentsPage() {
       {courses.length > 0 && (
         <label className="block max-w-md text-sm font-medium text-slate-700">
           Course
-          <select value={course?.id ?? ""} onChange={(event) => { setSelectedCourseId(event.target.value); setSelectedEnrollmentId(null); }} className="mt-1 h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500">
+          <select value={course?.id ?? ""} onChange={(event) => { setSelectedCourseId(event.target.value); setSelectedEnrollmentId(null); setRemoveReason(""); }} className="mt-1 h-10 w-full rounded-none border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500">
             {courses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </label>
@@ -161,7 +209,7 @@ export default function TeacherStudentsPage() {
                     <td className="px-5 py-4 text-slate-700">{student.quiz_score ? `${student.quiz_score}%` : "—"}</td>
                     <td className="px-5 py-4 text-slate-500">{dateText(student.last_active)}</td>
                     <td className="px-5 py-4 text-slate-600">{student.status}</td>
-                    <td className="px-5 py-4 text-right"><button type="button" onClick={() => setSelectedEnrollmentId(student.id)} className="rounded-none border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View</button></td>
+                    <td className="px-5 py-4 text-right"><button type="button" onClick={() => { setRemoveReason(""); setSelectedEnrollmentId(student.id); }} className="rounded-none border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View</button></td>
                   </tr>
                 );
               })}
@@ -176,16 +224,18 @@ export default function TeacherStudentsPage() {
         <div role="dialog" aria-modal="true" aria-label="Student progress details" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <section className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-none bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
-              <div><h2 className="font-heading text-lg font-bold text-slate-900">{detailResource.data?.user.name ?? "Student progress"}</h2><p className="text-sm text-slate-500">{detailResource.data?.user.email}</p></div>
-              <button type="button" onClick={() => setSelectedEnrollmentId(null)} aria-label="Close student details" className="rounded-none p-2 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+              <div><h2 className="font-heading text-lg font-bold text-slate-900">{detail?.user.name ?? "Student progress"}</h2><p className="text-sm text-slate-500">{detail?.user.email}</p></div>
+              <button type="button" onClick={() => { setSelectedEnrollmentId(null); setRemoveReason(""); }} aria-label="Close student details" className="rounded-none p-2 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4"><RequestNotice loading={detailResource.loading} error={detailResource.error} /></div>
-            {detailResource.data && (
+            {detail && (
               <div className="mt-4 space-y-5">
-                <p className="text-sm text-slate-700">Status: {detailResource.data.status} · Progress: {detailResource.data.progress_percent}% · Quiz average: {detailResource.data.quiz_score ? `${detailResource.data.quiz_score}%` : "—"}</p>
-                <div><h3 className="font-semibold text-slate-900">Lessons</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detailResource.data.lessons.map((lesson) => <li key={lesson.id}>{lesson.completed ? "Completed" : "Not completed"} · {lesson.title}</li>)}</ul></div>
-                <div><h3 className="font-semibold text-slate-900">Quiz attempts</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detailResource.data.quiz_attempts.map((attempt, index) => <li key={`${attempt.quiz}-${index}`}>{attempt.quiz} · {attempt.percent ? `${attempt.percent}%` : "Ungraded"} · {attempt.passed ? "Passed" : "Not passed"}</li>)}</ul></div>
-                <div><h3 className="font-semibold text-slate-900">Assignment submissions</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detailResource.data.submissions.map((submission, index) => <li key={`${submission.assignment}-${index}`}>{submission.assignment} · {submission.status} · {submission.marks ?? "Not graded"}</li>)}</ul></div>
+                <p className="text-sm text-slate-700">Status: {detail.status} · Progress: {detail.progress_percent}% · Quiz average: {detail.quiz_score ? `${detail.quiz_score}%` : "—"}</p>
+                <div><h3 className="font-semibold text-slate-900">Lessons</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detail.lessons.map((lesson) => <li key={lesson.id}>{lesson.completed ? "Completed" : "Not completed"} · {lesson.title}</li>)}</ul></div>
+                <div><h3 className="font-semibold text-slate-900">Quiz attempts</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detail.quiz_attempts.map((attempt, index) => <li key={`${attempt.quiz}-${index}`}>{attempt.quiz} · {attempt.percent ? `${attempt.percent}%` : "Ungraded"} · {attempt.passed ? "Passed" : "Not passed"}</li>)}</ul></div>
+                <div><h3 className="font-semibold text-slate-900">Assignment submissions</h3><ul className="mt-2 space-y-1 text-sm text-slate-600">{detail.submissions.map((submission, index) => <li key={`${submission.assignment}-${index}`}>{submission.assignment} · {submission.status} · {submission.marks ?? "Not graded"}</li>)}</ul></div>
+                {detail.status === "active" && <section className="space-y-3 border-t border-slate-100 pt-4"><div><h3 className="font-semibold text-slate-900">Send study nudge</h3><p className="mt-1 text-xs text-slate-500">Reminders are limited to one per learner per day. Leave the message blank to send the default reminder.</p></div><textarea maxLength={1000} value={nudgeMessage} onChange={(event) => setNudgeMessage(event.target.value)} rows={2} placeholder="Optional message" className="w-full border border-slate-200 p-3 text-sm" /><button type="button" disabled={busy} onClick={() => void nudgeStudent()} className="bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Sending..." : "Send reminder"}</button></section>}
+                {detail.status === "active" && <section className="space-y-3 border-t border-rose-100 pt-4"><div><h3 className="font-semibold text-rose-800">Remove learner</h3><p className="mt-1 text-xs text-slate-500">This revokes the learner&apos;s course enrollment. A reason is required and will be recorded.</p></div><label className="block text-sm text-slate-700">Reason<textarea required maxLength={300} value={removeReason} onChange={(event) => setRemoveReason(event.target.value)} rows={2} className="mt-1 w-full border border-slate-200 p-3" /></label><button type="button" disabled={busy || !removeReason.trim()} onClick={() => void removeStudent()} className="border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{busy ? "Removing..." : "Remove from course"}</button></section>}
               </div>
             )}
           </section>

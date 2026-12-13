@@ -19,6 +19,7 @@ import {
   Megaphone,
   BarChart3,
   MessageSquareText,
+  Award,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
 
@@ -35,6 +36,7 @@ const navItems: NavItem[] = [
   { label: "Assignments", href: "/teacher/assignments", icon: FileText },
   { label: "Live Classes", href: "/teacher/live-classes", icon: Video },
   { label: "Earnings & Payouts", href: "/teacher/earnings", icon: DollarSign },
+  { label: "Certificates", href: "/teacher/certificates", icon: Award },
   { label: "Course Reports", href: "/teacher/reports", icon: BarChart3 },
   { label: "Community Reports", href: "/teacher/community-reports", icon: MessageSquareText },
   { label: "Course Discussions", href: "/teacher/community", icon: MessageSquareText },

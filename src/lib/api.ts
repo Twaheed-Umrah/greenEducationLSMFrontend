@@ -259,6 +259,17 @@ export const api = {
         authenticated: false,
         body: { email, code },
       }),
+    resendVerification: (email: string) =>
+      request<{ detail: string }>("/auth/resend-verification/", {
+        method: "POST",
+        authenticated: false,
+        body: { email },
+      }),
+    stepUpMfa: (code: string) =>
+      request<{ access: string }>("/auth/mfa/step-up/", {
+        method: "POST",
+        body: { code },
+      }),
     forgotPassword: (email: string) =>
       request<{ detail: string }>("/auth/password/forgot/", {
         method: "POST",

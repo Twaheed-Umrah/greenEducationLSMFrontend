@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Send } from "lucide-react";
 import { request } from "@/lib/api";
@@ -38,6 +38,14 @@ type Attempt = {
   passed?: boolean;
   pending_manual_grading?: boolean;
 };
+type AttemptPalette = {
+  attempt: number;
+  status: string;
+  palette: { position: number; answered: boolean; marked_for_review: boolean }[];
+  answered: number;
+  marked_for_review: number;
+  total: number;
+};
 type Answer = number | number[] | Record<string, string> | string[] | string | null;
 
 function answerText(answer: unknown): string {
@@ -52,7 +60,10 @@ export default function QuizAttemptPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const attemptId = params.id;
-  const { data: attempt, loading, error, setData } = useApiResource<Attempt>(`/attempts/${attemptId}/`);
+  const { data: loadedAttempt, loading, error, setData } = useApiResource<Attempt>(`/attempts/${attemptId}/`);
+  const paletteResource = useApiResource<AttemptPalette>(`/attempts/${attemptId}/palette/`);
+  const attempt = loadedAttempt?.id === Number(attemptId) ? loadedAttempt : null;
+  const palette = paletteResource.data?.attempt === Number(attemptId) ? paletteResource.data : null;
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [marked, setMarked] = useState<Record<number, boolean>>({});
   const [saving, setSaving] = useState<number | null>(null);
@@ -89,6 +100,7 @@ export default function QuizAttemptPage() {
           ? { ...item, answer, marked_for_review: markedForReview }
           : item),
       } : current);
+      await paletteResource.reload();
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : "Unable to save this answer.");
     } finally {
@@ -112,7 +124,8 @@ export default function QuizAttemptPage() {
           });
         }
       }
-      const result = await request<Attempt>(`/attempts/${attemptId}/submit/`, { method: "POST" });
+      await request<Attempt>(`/attempts/${attemptId}/submit/`, { method: "POST" });
+      const result = await request<Attempt>(`/attempts/${attemptId}/result/`);
       setData(result);
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : "Unable to submit this attempt.");
@@ -122,6 +135,32 @@ export default function QuizAttemptPage() {
   }
 
   const editable = attempt?.status === "in_progress";
+
+  useEffect(() => {
+    if (!editable) return;
+    const record = (kind: "tab_blur" | "fullscreen_exit" | "copy" | "paste") => {
+      void request<void>(`/attempts/${attemptId}/events/`, { method: "POST", body: { kind } })
+        .catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Unable to record the assessment event."));
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") record("tab_blur");
+    };
+    const handleFullscreen = () => {
+      if (!document.fullscreenElement) record("fullscreen_exit");
+    };
+    const handleCopy = () => record("copy");
+    const handlePaste = () => record("paste");
+    document.addEventListener("visibilitychange", handleVisibility);
+    document.addEventListener("fullscreenchange", handleFullscreen);
+    document.addEventListener("copy", handleCopy);
+    document.addEventListener("paste", handlePaste);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      document.removeEventListener("fullscreenchange", handleFullscreen);
+      document.removeEventListener("copy", handleCopy);
+      document.removeEventListener("paste", handlePaste);
+    };
+  }, [attemptId, editable]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -133,6 +172,7 @@ export default function QuizAttemptPage() {
         <p className="mt-1 text-slate-600">Attempt #{attempt?.number ?? "—"} · {attempt?.status ?? ""}</p>
       </div>
       <RequestNotice loading={loading} error={error} />
+      {editable && <section className="sticky top-2 z-10 flex flex-wrap items-center gap-2 border border-slate-200 bg-white/95 p-3 shadow-sm"><span className="mr-2 text-xs font-semibold text-slate-700">Answer palette {palette ? `${palette.answered}/${palette.total} answered` : ""}</span>{paletteResource.error && <span role="alert" className="text-xs text-rose-700">{paletteResource.error}</span>}{(palette?.palette ?? []).map((item) => <button key={item.position} type="button" onClick={() => document.getElementById(`question-${item.position}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label={`Go to question ${item.position}${item.answered ? ", answered" : ", unanswered"}${item.marked_for_review ? ", marked for review" : ""}`} className={`h-8 min-w-8 border px-2 text-xs font-semibold ${item.marked_for_review ? "border-amber-400 bg-amber-50 text-amber-800" : item.answered ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>{item.position}</button>)}</section>}
       {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
 
       {attempt && !editable && (
@@ -149,7 +189,7 @@ export default function QuizAttemptPage() {
         const answer = currentAnswer(question);
         const options = snapshot.options ?? [];
         return (
-          <section key={question.position} className="rounded-none border border-slate-200 bg-white p-5">
+          <section id={`question-${question.position}`} key={question.position} className="scroll-mt-24 rounded-none border border-slate-200 bg-white p-5">
             <div className="flex items-start justify-between gap-3">
               <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Question {question.position} · {question.type.replaceAll("_", " ")}</p><h2 className="mt-2 font-medium text-slate-900">{snapshot.text}</h2></div>
               <span className="whitespace-nowrap text-xs text-slate-500">{question.position} / {attempt.questions.length}</span>

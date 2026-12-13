@@ -1,7 +1,8 @@
 "use client";
 
 import { Award, Download, Share2, ShieldCheck } from "lucide-react";
-import { listResults, type Page } from "@/lib/api";
+import { listResults, request, type Page } from "@/lib/api";
+import { useState } from "react";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 type Certificate = {
@@ -27,9 +28,23 @@ type EnrolledCourse = {
 
 export default function CertificatesPage() {
   const { data: certificatesData, loading, error } = useApiResource<Certificate[]>("/certificates/");
+  const [shareError, setShareError] = useState("");
+  const [sharingId, setSharingId] = useState<number | null>(null);
   const { data: coursesData } = useApiResource<Page<EnrolledCourse> | EnrolledCourse[]>("/my-courses/");
   const certificates = certificatesData ?? [];
   const inProgress = listResults(coursesData ?? []).filter((course) => course.display_status !== "completed");
+  async function shareOnLinkedIn(certificate: Certificate) {
+    setSharingId(certificate.id);
+    setShareError("");
+    try {
+      const result = await request<{ add_to_profile_url: string }>(`/certificates/${certificate.id}/linkedin/`);
+      window.open(result.add_to_profile_url, "_blank", "noopener,noreferrer");
+    } catch (reason) {
+      setShareError(reason instanceof Error ? reason.message : "Unable to prepare certificate sharing.");
+    } finally {
+      setSharingId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -38,6 +53,7 @@ export default function CertificatesPage() {
         <p className="mt-1 text-slate-600">View, download, share, and verify your earned certificates.</p>
       </div>
       <RequestNotice loading={loading} error={error} />
+      {shareError && <p role="alert" className="text-sm text-rose-700">{shareError}</p>}
 
       {certificates.length > 0 ? (
         <section className="grid gap-4 lg:grid-cols-2">
@@ -61,6 +77,7 @@ export default function CertificatesPage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {c.pdf_url && <a href={c.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-none bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Download className="h-4 w-4" /> Download PDF</a>}
                   <a href={c.verify_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-none border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Share2 className="h-4 w-4" /> Share</a>
+                  {c.status === "active" && <button type="button" disabled={sharingId === c.id} onClick={() => void shareOnLinkedIn(c)} className="inline-flex items-center gap-2 rounded-none border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{sharingId === c.id ? "Preparing..." : "Add to LinkedIn"}</button>}
                   <a href={`/verify-certificate?code=${encodeURIComponent(c.verification_code)}`} className="inline-flex items-center gap-2 rounded-none border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><ShieldCheck className="h-4 w-4" /> Verify</a>
                 </div>
               </div>

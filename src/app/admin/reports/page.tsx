@@ -39,8 +39,8 @@ function display(value: unknown) {
 export default function AdminReportsPage() {
   const { data: reports, loading, error } = useApiResource<Report[]>("/admin/reports/");
   const { data: dashboard, error: dashboardError } = useApiResource<Dashboard>("/admin/dashboard/");
-  const { data: jobs, error: jobsError, reload: reloadJobs } =
-    useApiResource<ExportJob[] | { results: ExportJob[] }>("/admin/reports/exports/");
+  const jobsResource = useApiResource<ExportJob[] | { results: ExportJob[] }>("/admin/reports/exports/");
+  const { data: jobs, error: jobsError, reload: reloadJobs, setData: setJobs } = jobsResource;
   const [selected, setSelected] = useState<ReportResult | null>(null);
   const [working, setWorking] = useState("");
   const [actionError, setActionError] = useState("");
@@ -79,6 +79,26 @@ export default function AdminReportsPage() {
       await reloadJobs();
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : "Unable to queue this export.");
+    } finally {
+      setWorking("");
+    }
+  }
+
+  async function refreshJob(job: ExportJob) {
+    setWorking(`job-${job.id}`);
+    setActionError("");
+    setActionMessage("");
+    try {
+      const updated = await request<ExportJob>(`/admin/reports/exports/${job.id}/`);
+      setJobs((current) => Array.isArray(current)
+        ? current.map((item) => item.id === job.id ? updated : item)
+        : current && "results" in current
+          ? { ...current, results: current.results.map((item) => item.id === job.id ? updated : item) }
+          : current);
+      setActionMessage(`Export #${updated.id} is ${updated.status}.`);
+      await reloadJobs();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Unable to refresh export status.");
     } finally {
       setWorking("");
     }
@@ -200,9 +220,10 @@ export default function AdminReportsPage() {
                 <p className="text-xs text-slate-500">{job.row_count} rows · {new Date(job.created_at).toLocaleString()}</p>
                 {job.error && <p className="mt-1 text-xs text-rose-700">{job.error}</p>}
               </div>
-              {job.download_url && (
-                <a href={job.download_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-violet-700 hover:underline">Download</a>
-              )}
+              <div className="flex items-center gap-3">
+                {!job.download_url && <button type="button" disabled={Boolean(working)} onClick={() => void refreshJob(job)} className="text-sm font-semibold text-violet-700 hover:underline disabled:opacity-50">{working === `job-${job.id}` ? "Refreshing..." : "Refresh status"}</button>}
+                {job.download_url && <a href={job.download_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-violet-700 hover:underline">Download</a>}
+              </div>
             </div>
           ))}
           {jobRows.length === 0 && !jobsError && <p className="text-sm text-slate-500">No exports have been requested.</p>}

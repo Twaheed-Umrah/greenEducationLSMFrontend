@@ -114,6 +114,18 @@ function RegisterForm() {
                 <button disabled={busy} className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-none text-sm font-semibold text-white shadow-lg disabled:opacity-60 ${accent.btn}`}>
                   {busy ? "Verifying..." : "Verify Email"} <ArrowRight className="h-4 w-4" />
                 </button>
+                <button type="button" disabled={busy} onClick={async () => {
+                  setNotice("");
+                  setBusy(true);
+                  try {
+                    const result = await api.auth.resendVerification(pendingEmail);
+                    setNotice(result.detail);
+                  } catch (reason) {
+                    setNotice(reason instanceof Error ? reason.message : "Unable to resend the verification code.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }} className="w-full text-sm font-semibold text-emerald-800 hover:underline disabled:opacity-50">Resend verification code</button>
                 {notice && <p role="status" className="text-sm text-slate-600">{notice}</p>}
               </form>
             ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClipboardCheck, Clock3, PlayCircle, RotateCcw, Trophy } from "lucide-react";
 import { listResults, request, type Page } from "@/lib/api";
@@ -126,7 +127,10 @@ export default function QuizzesPage() {
                   </button>
                 )}
                 {quiz.attempts_used > 0 && (
-                  <button type="button" disabled={busyId !== null} onClick={() => viewLatestResult(quiz)} className="rounded-none border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">View Results</button>
+                  <>
+                    <button type="button" disabled={busyId !== null} onClick={() => viewLatestResult(quiz)} className="rounded-none border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">View Results</button>
+                    <Link href={`/student/quizzes/compare/${quiz.id}`} className="rounded-none border border-slate-200 px-4 py-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Compare</Link>
+                  </>
                 )}
               </div>
             </article>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { downloadFile, listResults, request, type Page } from "@/lib/api";
+import { api, downloadFile, listResults, request, saveTokens, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
 type Session = {
@@ -56,6 +56,7 @@ export default function AccountSecuritySettings() {
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [emailRequested, setEmailRequested] = useState(false);
   const [mobileRequested, setMobileRequested] = useState(false);
+  const [stepUpCode, setStepUpCode] = useState("");
   const sessions = listResults(sessionsResource.data ?? []);
   const loginHistory = listResults(loginHistoryResource.data ?? []);
 
@@ -152,6 +153,15 @@ export default function AccountSecuritySettings() {
     }, "Two-factor authentication disabled. You may need to sign in again.");
   }
 
+  async function stepUpSession(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await runAction(async () => {
+      const response = await api.auth.stepUpMfa(stepUpCode.trim());
+      saveTokens(response.access);
+      setStepUpCode("");
+    }, "This session now has elevated MFA verification.");
+  }
+
   async function logoutAll() {
     await runAction(async () => {
       await request("/auth/logout-all/", { method: "POST" });
@@ -216,6 +226,7 @@ export default function AccountSecuritySettings() {
           </div>
         )}
         {backupCodes.length > 0 && <div className="border border-amber-200 bg-amber-50 p-4"><h3 className="font-semibold text-amber-900">Save your backup codes</h3><ul className="mt-2 grid gap-1 font-mono text-sm text-amber-900 sm:grid-cols-2">{backupCodes.map((code) => <li key={code}>{code}</li>)}</ul></div>}
+        {account.data?.two_factor_enabled && <form onSubmit={stepUpSession} className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_auto]"><label className="text-sm font-medium text-slate-700">Re-verify this session with an authenticator code<input required inputMode="numeric" autoComplete="one-time-code" value={stepUpCode} onChange={(event) => setStepUpCode(event.target.value)} className={fieldClass} /></label><button disabled={busy} className={`${buttonClass} self-end`}>Verify session</button></form>}
       </section>
 
       <section className="space-y-4 border border-slate-200 bg-white p-5">
