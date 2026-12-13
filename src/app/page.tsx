@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clock3, Quote, Star } from "lucide-react";
+import { ArrowRight, BookOpen, Clock3, Quote, Star, Laptop, ClipboardCheck, Users, Infinity as InfinityIcon } from "lucide-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { BackendImage } from "@/components/BackendImage";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
@@ -166,6 +166,65 @@ export default function HomePage() {
           )}
         </section>
       ))}
+
+      <section className="border-y border-emerald-100 bg-emerald-50/40 py-12">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-5 lg:px-8">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Why Green Education</p>
+            <h2 className="mt-2 font-heading text-2xl font-bold text-slate-900">Why Learn With Us?</h2>
+            <p className="mt-2 text-sm text-slate-600">We make learning simple, flexible, and practical so you build skills that matter.</p>
+          </div>
+          {[
+            { icon: Laptop, title: "Learn at Your Own Pace", desc: "Access recorded lessons anytime, anywhere." },
+            { icon: ClipboardCheck, title: "Practical Projects", desc: "Work on real-world assignments and build your portfolio." },
+            { icon: Users, title: "Beginner Friendly", desc: "Step-by-step guidance even if you are starting from zero." },
+            { icon: InfinityIcon, title: "Lifetime Access", desc: "Revisit your courses whenever you need." },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="rounded-xl border border-emerald-100 bg-white p-5 shadow-sm">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-3 font-heading text-sm font-bold text-slate-900">{item.title}</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-600">{item.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Student Projects</p>
+            <h2 className="mt-2 font-heading text-3xl font-bold text-slate-900">Featured Student Projects</h2>
+          </div>
+          <Link href="/projects" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+            View all projects <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            { title: "Residential Floor Plan", category: "AutoCAD" },
+            { title: "Living Room Interior", category: "SketchUp" },
+            { title: "Exterior Visualization", category: "3D Rendering" },
+            { title: "Product Photography", category: "Photography" },
+            { title: "AI Content Creation", category: "ChatGPT & AI" },
+          ].map((project, index) => {
+            const thumb = data?.sections[0]?.courses[index]?.thumbnail ?? null;
+            return (
+              <div key={project.title} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <BackendImage src={thumb} alt={project.title} className="h-36 w-full object-cover" />
+                <div className="p-4">
+                  <h3 className="font-heading text-sm font-bold text-slate-900">{project.title}</h3>
+                  <p className="mt-1 text-xs font-medium text-emerald-700">{project.category}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {data?.testimonials.length ? (
         <section className="bg-emerald-50/70 py-12">
