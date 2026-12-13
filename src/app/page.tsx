@@ -284,9 +284,9 @@ export default function HomePage() {
               <div key={partner.id}>
                 {partner.website ? (
                   <a href={partner.website} aria-label={partner.name}>
-                    <BackendImage src={partner.logo} alt={partner.name} className="h-12 max-w-36 object-contain" />
+                    <BackendImage src={partner.logo} alt={partner.name} className="h-14 max-w-48 object-contain" />
                   </a>
-                ) : <BackendImage src={partner.logo} alt={partner.name} className="h-12 max-w-36 object-contain" />}
+                ) : <BackendImage src={partner.logo} alt={partner.name} className="h-14 max-w-48 object-contain" />}
               </div>
             ))}
           </div>
