@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Menu, X, Search } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/lib/AuthProvider";
-import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+import { useApiResource } from "@/lib/useApiResource";
 
 type MenuItem = { label: string; url: string; children?: MenuItem[] };
 type Menus = { header?: { items: MenuItem[] } };
@@ -29,7 +29,7 @@ function dashboardPath(role: string) {
 export function PublicNavbar() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const { data: menus, loading: menuLoading, error: menuError } = useApiResource<Menus>("/cms/menus/", false);
+  const { data: menus } = useApiResource<Menus>("/cms/menus/", false);
   const { user, loading: authLoading, signOut } = useAuth();
   const items = menus?.header?.items ?? [];
   const defaultItems: MenuItem[] = [
@@ -97,11 +97,9 @@ export function PublicNavbar() {
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
-      {menuError && <div className="mx-auto max-w-7xl px-4 pb-2 sm:px-6 lg:px-8"><RequestNotice loading={false} error={menuError} /></div>}
       {open && (
         <div className="border-t border-slate-200 bg-white md:hidden">
           <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6" aria-label="Mobile navigation">
-            {menuLoading && <p className="px-3 py-2 text-sm text-slate-500">Loading navigation...</p>}
             {navigationItems.map((item) => (
               <div key={`${item.label}-${item.url}`}>
                 <NavigationLink item={item} onClick={() => setOpen(false)} />

@@ -49,8 +49,9 @@ export function Footer() {
       ],
     },
   ];
-  const quickLinks = footer?.items?.filter((item) => !item.children?.length) ?? fallbackQuickLinks;
-  const linkGroups = footer?.items?.filter((item) => item.children?.length) ?? fallbackGroups;
+  const quickLinks = (footer?.items?.length ? footer.items.filter((item) => !item.children?.length) : fallbackQuickLinks);
+  const linkGroups = (footer?.items?.length ? footer.items.filter((item) => item.children?.length) : fallbackGroups);
+  const footerText = footer?.footer_text || "Learn • Create • Grow — Practical, project-based courses for students and creators.";
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,7 +77,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <Logo />
-          {footer?.footer_text && <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">{footer.footer_text}</p>}
+          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">{footerText}</p>
           <div className="mt-5 flex flex-wrap gap-2">
             {Object.entries(footer?.social_links ?? {}).map(([label, url]) => (
               <a key={label} href={url} aria-label={label} className="inline-flex h-9 min-w-9 items-center justify-center rounded-full border border-slate-200 px-2 text-xs font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700">
@@ -87,15 +88,13 @@ export function Footer() {
         </div>
         <div>
           <h2 className="font-heading text-sm font-semibold text-slate-900">Quick Links</h2>
-          {loading && <p className="mt-4 text-sm text-slate-500">Loading links...</p>}
-          {error && <RequestNotice loading={false} error={error} />}
-          {!loading && !error && (
-            <ul className="mt-4 space-y-2">
-              {quickLinks.map((item) => (
-                <li key={`${item.label}-${item.url}`}><FooterLink item={item} /></li>
-              ))}
-            </ul>
-          )}
+          <ul className="mt-4 space-y-2">
+            {quickLinks.map((item) => (
+              <li key={`${item.label}-${item.url}`}><FooterLink item={item} /></li>
+            ))}
+          </ul>
+          {error && <div className="mt-2"><RequestNotice loading={false} error={error} /></div>}
+          {loading && <span className="sr-only">Refreshing menu...</span>}
         </div>
         {linkGroups.map((group) => (
           <div key={`${group.label}-${group.url}`}>

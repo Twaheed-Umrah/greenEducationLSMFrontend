@@ -97,13 +97,22 @@ export default function HomePage() {
         </section>
       )}
 
-      {!loading && !error && !hero && (
+      {!hero && (
         <section className="bg-gradient-to-b from-emerald-50/70 via-white to-white">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <p className="text-sm text-slate-600">Homepage banner content has not been published yet.</p>
-            <Link href="/courses" className="mt-4 inline-flex items-center gap-2 font-semibold text-emerald-700">
-              Browse available courses <ArrowRight className="h-4 w-4" />
-            </Link>
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-16">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Green Education</p>
+              <h1 className="mt-4 max-w-2xl font-heading text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
+                Learn In-Demand Skills. Build Real Projects. Grow Your Future.
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
+                At Green Education, we help you master industry-relevant software, creative tools, and AI skills through practical, project-based courses.
+              </p>
+              <Link href="/courses" className="mt-7 inline-flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800">
+                Explore Courses <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="h-72 w-full rounded-2xl bg-emerald-50/80 sm:h-96" />
           </div>
         </section>
       )}
