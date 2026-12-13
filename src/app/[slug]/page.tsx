@@ -56,7 +56,7 @@ export default async function CmsPageRoute({
         <h1 className="mt-3 font-heading text-3xl font-bold text-slate-900 sm:text-4xl">{page.title}</h1>
         <p className="mt-2 text-sm text-slate-500">Updated {new Date(page.updated_at).toLocaleDateString()}</p>
         <div
-          className="prose prose-slate mt-8 max-w-none rounded-xl border border-emerald-100 bg-white p-6 leading-7 shadow-sm sm:p-9 [&_a]:font-medium [&_a]:text-emerald-800 [&_h2]:font-heading [&_h2]:text-slate-900"
+          className="cms-prose mt-8 max-w-none rounded-xl border border-emerald-100 bg-white p-6 shadow-sm sm:p-9"
           dangerouslySetInnerHTML={{ __html: page.body }}
         />
       </article>
