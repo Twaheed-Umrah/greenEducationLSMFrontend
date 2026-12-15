@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Users, DollarSign, Star, ArrowUpRight, ClipboardCheck, FileText } from "lucide-react";
+import { BookOpen, Users, Star, ArrowUpRight, ClipboardCheck, FileText } from "lucide-react";
 import { listResults, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 import { useAuth } from "@/lib/AuthProvider";
@@ -24,10 +24,11 @@ export default function TeacherDashboardPage() {
   const { data, loading, error } = useApiResource<TeacherDashboard>("/teacher/dashboard/");
   const coursesResource = useApiResource<Page<Course> | Course[]>("/teacher/courses/");
   const courses = listResults(coursesResource.data ?? []);
+  const totalPendingGrading = (data?.pending_grading.assignments ?? 0) + (data?.pending_grading.quiz_attempts ?? 0);
   const stats = [
     { label: "Total Courses", value: data?.courses.total, change: `${data?.courses.published ?? 0} published`, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
     { label: "Total Students", value: data?.students.students, change: `+${data?.students.new_30d ?? 0} in 30 days`, icon: Users, color: "text-emerald-600 bg-emerald-50" },
-    { label: "Available Earnings", value: money(data?.earnings.available), change: `${money(data?.earnings.pending)} pending`, icon: DollarSign, color: "text-violet-600 bg-violet-50" },
+    { label: "Pending Grading", value: totalPendingGrading, change: `${data?.pending_grading.assignments ?? 0} assignments · ${data?.pending_grading.quiz_attempts ?? 0} quizzes`, icon: ClipboardCheck, color: "text-violet-600 bg-violet-50" },
     { label: "Average Rating", value: data?.rating.average ?? "—", change: `${data?.rating.count ?? 0} reviews`, icon: Star, color: "text-amber-600 bg-amber-50" },
   ];
   const tasks = [
@@ -44,7 +45,7 @@ export default function TeacherDashboardPage() {
       <section className="rounded-none border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-sky-50 p-6 sm:p-8">
         <p className="inline-flex rounded-none bg-white px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">Instructor Dashboard</p>
         <h1 className="mt-3 font-heading text-2xl font-bold text-slate-900 sm:text-3xl">Welcome back{user?.name ? `, ${user.name}` : ""}</h1>
-        <p className="mt-1 max-w-2xl text-slate-600">Manage your courses, engage with students, track earnings, and grow your teaching impact.</p>
+        <p className="mt-1 max-w-2xl text-slate-600">Teach your assigned courses, engage with students, and manage grading.</p>
         <RequestNotice loading={loading} error={error} />
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => {
@@ -76,7 +77,6 @@ export default function TeacherDashboardPage() {
               return <Link key={task.label} href={task.href} className="flex items-center justify-between rounded-none border border-slate-100 p-3 hover:border-blue-200 hover:bg-blue-50/30"><div className="flex items-center gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-none bg-blue-50 text-blue-700"><Icon className="h-4 w-4" /></span><span className="text-sm font-medium text-slate-700">{task.label}</span></div><span className="rounded-none bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">{task.count ?? "—"}</span></Link>;
             })}</div>
           </section>
-          <section className="rounded-none border border-slate-200 bg-white p-5"><h2 className="font-heading text-base font-bold text-slate-900">Earnings</h2><p className="mt-3 text-sm text-slate-600">Paid: {money(data?.earnings.paid)}</p><Link href="/teacher/earnings" className="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline">View earnings and payouts</Link></section>
         </div>
       </div>
     </div>
