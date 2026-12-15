@@ -46,7 +46,6 @@ export default function TeacherQuizzesPage() {
   const queue = listResults(queueRes.data ?? []);
 
   const [quizForm, setQuizForm] = useState({ title: "", duration_minutes: "30", pass_percent: "60" });
-  const [qForm, setQForm] = useState({ text: "", optA: "", optB: "", optC: "", optD: "", correct: "0", marks: "1" });
   const [notice, setNotice] = useState("");
 
   async function createQuiz(e: React.FormEvent) {
@@ -67,32 +66,6 @@ export default function TeacherQuizzesPage() {
       await quizzesRes.reload();
     } catch (reason) {
       setNotice(reason instanceof Error ? reason.message : "Unable to create quiz.");
-    }
-  }
-
-  async function createQuestion(e: React.FormEvent) {
-    e.preventDefault();
-    if (!courseId || !qForm.text.trim()) return;
-    setNotice("");
-    try {
-      const options = [qForm.optA, qForm.optB, qForm.optC, qForm.optD]
-        .map((t, i) => ({ text: t.trim(), is_correct: String(i) === qForm.correct }))
-        .filter((o) => o.text);
-      await request("/teacher/questions/", {
-        method: "POST",
-        body: {
-          course: courseId,
-          type: "mcq_single",
-          text: qForm.text.trim(),
-          marks: qForm.marks || "1",
-          options,
-        },
-      });
-      setQForm({ text: "", optA: "", optB: "", optC: "", optD: "", correct: "0", marks: "1" });
-      setNotice("Question added to course bank.");
-      await questionsRes.reload();
-    } catch (reason) {
-      setNotice(reason instanceof Error ? reason.message : "Unable to create question.");
     }
   }
 
@@ -138,41 +111,17 @@ export default function TeacherQuizzesPage() {
       {notice && <p role="status" className="border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">{notice}</p>}
       <RequestNotice loading={coursesRes.loading || quizzesRes.loading} error={coursesRes.error ?? quizzesRes.error} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form onSubmit={createQuiz} className="space-y-3 border border-slate-200 bg-white p-5">
-          <h2 className="font-heading text-base font-bold text-slate-900">Create Quiz</h2>
-          <input value={quizForm.title} onChange={(e) => setQuizForm((p) => ({ ...p, title: e.target.value }))} placeholder="Quiz title" required className="h-10 w-full border border-slate-200 px-3 text-sm" />
-          <div className="grid grid-cols-2 gap-3">
-            <input type="number" min="1" value={quizForm.duration_minutes} onChange={(e) => setQuizForm((p) => ({ ...p, duration_minutes: e.target.value }))} placeholder="Duration (mins)" className="h-10 border border-slate-200 px-3 text-sm" />
-            <input type="number" min="0" max="100" value={quizForm.pass_percent} onChange={(e) => setQuizForm((p) => ({ ...p, pass_percent: e.target.value }))} placeholder="Pass %" className="h-10 border border-slate-200 px-3 text-sm" />
-          </div>
-          <button type="submit" disabled={!courseId} className="inline-flex h-10 items-center gap-1.5 bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-            <Plus className="h-4 w-4" /> Create Quiz
-          </button>
-        </form>
-
-        <form onSubmit={createQuestion} className="space-y-3 border border-slate-200 bg-white p-5">
-          <h2 className="font-heading text-base font-bold text-slate-900">Add MCQ to Course Bank</h2>
-          <input value={qForm.text} onChange={(e) => setQForm((p) => ({ ...p, text: e.target.value }))} placeholder="Question prompt" required className="h-10 w-full border border-slate-200 px-3 text-sm" />
-          <div className="grid grid-cols-2 gap-2">
-            <input value={qForm.optA} onChange={(e) => setQForm((p) => ({ ...p, optA: e.target.value }))} placeholder="Option A" required className="h-9 border border-slate-200 px-2.5 text-sm" />
-            <input value={qForm.optB} onChange={(e) => setQForm((p) => ({ ...p, optB: e.target.value }))} placeholder="Option B" required className="h-9 border border-slate-200 px-2.5 text-sm" />
-            <input value={qForm.optC} onChange={(e) => setQForm((p) => ({ ...p, optC: e.target.value }))} placeholder="Option C (optional)" className="h-9 border border-slate-200 px-2.5 text-sm" />
-            <input value={qForm.optD} onChange={(e) => setQForm((p) => ({ ...p, optD: e.target.value }))} placeholder="Option D (optional)" className="h-9 border border-slate-200 px-2.5 text-sm" />
-          </div>
-          <div className="flex items-center gap-3">
-            <select value={qForm.correct} onChange={(e) => setQForm((p) => ({ ...p, correct: e.target.value }))} className="h-9 border border-slate-200 px-2 text-sm">
-              <option value="0">Correct: A</option>
-              <option value="1">Correct: B</option>
-              <option value="2">Correct: C</option>
-              <option value="3">Correct: D</option>
-            </select>
-            <button type="submit" disabled={!courseId} className="inline-flex h-9 items-center gap-1.5 bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-              <Plus className="h-3.5 w-3.5" /> Add Question
-            </button>
-          </div>
-        </form>
-      </div>
+      <form onSubmit={createQuiz} className="space-y-3 border border-slate-200 bg-white p-5">
+        <h2 className="font-heading text-base font-bold text-slate-900">Create Quiz</h2>
+        <input value={quizForm.title} onChange={(e) => setQuizForm((p) => ({ ...p, title: e.target.value }))} placeholder="Quiz title" required className="h-10 w-full border border-slate-200 px-3 text-sm" />
+        <div className="grid grid-cols-2 gap-3">
+          <input type="number" min="1" value={quizForm.duration_minutes} onChange={(e) => setQuizForm((p) => ({ ...p, duration_minutes: e.target.value }))} placeholder="Duration (mins)" className="h-10 border border-slate-200 px-3 text-sm" />
+          <input type="number" min="0" max="100" value={quizForm.pass_percent} onChange={(e) => setQuizForm((p) => ({ ...p, pass_percent: e.target.value }))} placeholder="Pass %" className="h-10 border border-slate-200 px-3 text-sm" />
+        </div>
+        <button type="submit" disabled={!courseId} className="inline-flex h-10 items-center gap-1.5 bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+          <Plus className="h-4 w-4" /> Create Quiz
+        </button>
+      </form>
 
       <div className="border border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-5 py-3 font-heading text-base font-bold text-slate-900">Course Quizzes ({quizzes.length})</div>
