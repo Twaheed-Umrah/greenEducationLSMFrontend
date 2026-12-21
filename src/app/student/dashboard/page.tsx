@@ -22,7 +22,7 @@ import {
   Video,
 } from "lucide-react";
 import { BackendImage } from "@/components/BackendImage";
-import { listResults, resolveMediaUrl, type Page } from "@/lib/api";
+import { listResults, request, resolveMediaUrl, type Page } from "@/lib/api";
 import { useAuth } from "@/lib/AuthProvider";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
 
@@ -64,46 +64,29 @@ type MyCourseRow = {
 };
 
 type PersonalTodo = {
-  id: string;
+  id: number;
   title: string;
-  due: string;
   done: boolean;
+  due_date: string | null;
+  created_at: string;
 };
-
-const TODO_KEY = "ge_student_dashboard_todos_v1";
-
-function loadStoredTodos(): PersonalTodo[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(TODO_KEY);
-    return raw ? (JSON.parse(raw) as PersonalTodo[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveStoredTodos(items: PersonalTodo[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(TODO_KEY, JSON.stringify(items));
-  } catch {
-    // ignore storage quota errors
-  }
-}
 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const { data, loading, error } = useApiResource<StudentDashboardData>("/student/dashboard/");
   const myCoursesRes = useApiResource<Page<MyCourseRow> | MyCourseRow[]>("/my-courses/");
+  const todosRes = useApiResource<PersonalTodo[]>("/student/todos/");
   const myCourses = useMemo(() => listResults(myCoursesRes.data ?? []), [myCoursesRes.data]);
+  const todos = useMemo(() => todosRes.data ?? [], [todosRes.data]);
 
   const [courseTab, setCourseTab] = useState<"all" | "active" | "completed">("all");
   const [todoTab, setTodoTab] = useState<"all" | "open" | "closed">("all");
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDayIso, setSelectedDayIso] = useState(() => new Date().toISOString().slice(0, 10));
-  const [todos, setTodos] = useState<PersonalTodo[]>(() => loadStoredTodos());
   const [addingTodo, setAddingTodo] = useState(false);
   const [newTodoText, setNewTodoText] = useState("");
+  const [todoBusy, setTodoBusy] = useState(false);
+  const [todoError, setTodoError] = useState("");
 
   const avatarSrc = resolveMediaUrl(user?.avatar);
 
@@ -171,7 +154,7 @@ export default function StudentDashboardPage() {
 
   // Combined To-Do items (assignments + quizzes + personal tasks)
   const combinedTodos = useMemo(() => {
-    const items: { id: string; title: string; subtitle: string; date: string; href?: string; done: boolean; personal: boolean }[] = [];
+    const items: { id: string; rawId?: number; title: string; subtitle: string; date: string; href?: string; done: boolean; personal: boolean }[] = [];
     (data?.assignment_deadlines ?? []).forEach((a) => {
       items.push({
         id: `asg-${a.id}`,
@@ -196,10 +179,11 @@ export default function StudentDashboardPage() {
     });
     todos.forEach((t) => {
       items.push({
-        id: t.id,
+        id: `todo-${t.id}`,
+        rawId: t.id,
         title: t.title,
         subtitle: "Personal study task",
-        date: t.due,
+        date: t.due_date ? new Date(t.due_date).toLocaleDateString() : new Date(t.created_at).toLocaleDateString(),
         done: t.done,
         personal: true,
       });
@@ -209,26 +193,49 @@ export default function StudentDashboardPage() {
     return items;
   }, [data?.assignment_deadlines, data?.quiz_schedule, todoTab, todos]);
 
-  function addTodo(e: React.FormEvent) {
+  async function addTodo(e: React.FormEvent) {
     e.preventDefault();
-    if (!newTodoText.trim()) return;
-    const updated = [{ id: `todo-${Date.now()}`, title: newTodoText.trim(), due: new Date().toLocaleDateString(), done: false }, ...todos];
-    setTodos(updated);
-    saveStoredTodos(updated);
-    setNewTodoText("");
-    setAddingTodo(false);
+    if (!newTodoText.trim() || todoBusy) return;
+    setTodoBusy(true);
+    setTodoError("");
+    try {
+      await request("/student/todos/", { method: "POST", body: { title: newTodoText.trim() } });
+      setNewTodoText("");
+      setAddingTodo(false);
+      await todosRes.reload();
+    } catch (reason) {
+      setTodoError(reason instanceof Error ? reason.message : "Unable to add task.");
+    } finally {
+      setTodoBusy(false);
+    }
   }
 
-  function toggleTodo(id: string) {
-    const updated = todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
-    setTodos(updated);
-    saveStoredTodos(updated);
+  async function toggleTodo(rawId: number, currentDone: boolean) {
+    if (todoBusy) return;
+    setTodoBusy(true);
+    setTodoError("");
+    try {
+      await request(`/student/todos/${rawId}/`, { method: "PATCH", body: { done: !currentDone } });
+      await todosRes.reload();
+    } catch (reason) {
+      setTodoError(reason instanceof Error ? reason.message : "Unable to update task.");
+    } finally {
+      setTodoBusy(false);
+    }
   }
 
-  function removeTodo(id: string) {
-    const updated = todos.filter((t) => t.id !== id);
-    setTodos(updated);
-    saveStoredTodos(updated);
+  async function removeTodo(rawId: number) {
+    if (todoBusy) return;
+    setTodoBusy(true);
+    setTodoError("");
+    try {
+      await request(`/student/todos/${rawId}/`, { method: "DELETE" });
+      await todosRes.reload();
+    } catch (reason) {
+      setTodoError(reason instanceof Error ? reason.message : "Unable to delete task.");
+    } finally {
+      setTodoBusy(false);
+    }
   }
 
   const ringRadius = 38;
@@ -635,6 +642,8 @@ export default function StudentDashboardPage() {
               ))}
             </div>
 
+            {todoError && <p role="alert" className="mt-2 text-xs text-rose-700">{todoError}</p>}
+
             {addingTodo && (
               <form onSubmit={addTodo} className="mt-3 flex gap-1.5">
                 <input
@@ -667,11 +676,12 @@ export default function StudentDashboardPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    {item.personal ? (
+                    {item.personal && item.rawId !== undefined ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => toggleTodo(item.id)}
+                          disabled={todoBusy}
+                          onClick={() => void toggleTodo(item.rawId!, item.done)}
                           aria-label="Toggle task"
                           className={`inline-flex h-6 w-6 items-center justify-center border ${
                             item.done ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-transparent"
@@ -681,7 +691,8 @@ export default function StudentDashboardPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => removeTodo(item.id)}
+                          disabled={todoBusy}
+                          onClick={() => void removeTodo(item.rawId!)}
                           aria-label="Delete task"
                           className="p-1 text-slate-400 hover:text-rose-600"
                         >
