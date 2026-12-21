@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ClipboardCheck, Clock3, PlayCircle, RotateCcw, Trophy } from "lucide-react";
 import { listResults, request, type Page } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+import { DonutPieChart, VerticalBarChart } from "@/components/student/QuizAnalyticsCharts";
 
 type Quiz = {
   id: number;
@@ -42,6 +43,9 @@ export default function QuizzesPage() {
   const completed = quizzes.filter((quiz) => quiz.attempts_used > 0 && !quiz.open_attempt).length;
   const pending = quizzes.filter((quiz) => quiz.can_start && !quiz.open_attempt).length;
   const scored = quizzes.filter((quiz) => quiz.best_percent !== null);
+  const passedCount = quizzes.filter((quiz) => quiz.passed).length;
+  const retryCount = quizzes.filter((quiz) => quiz.attempts_used > 0 && !quiz.passed && !quiz.open_attempt).length;
+  const notAttemptedCount = quizzes.filter((quiz) => quiz.attempts_used === 0).length;
   const average = scored.length
     ? `${(scored.reduce((total, quiz) => total + Number(quiz.best_percent), 0) / scored.length).toFixed(1)}%`
     : "—";
@@ -103,6 +107,32 @@ export default function QuizzesPage() {
           );
         })}
       </div>
+      {!loading && quizzes.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DonutPieChart
+            title="Quiz Status Breakdown"
+            subtitle="Your progress across all available quizzes & exams"
+            centerValue={average}
+            centerLabel="Avg Score"
+            slices={[
+              { label: "Passed", value: passedCount, color: "#059669" },
+              { label: "Attempted (Needs Retry)", value: retryCount, color: "#f59e0b" },
+              { label: "Not Attempted", value: notAttemptedCount, color: "#cbd5e1" },
+            ]}
+          />
+          <VerticalBarChart
+            title="Score Performance by Quiz"
+            subtitle="Best percentage achieved across attempted quizzes"
+            items={scored.slice(0, 8).map((q) => ({
+              label: q.title.length > 10 ? `${q.title.slice(0, 10)}…` : q.title,
+              value: Math.round(Number(q.best_percent ?? 0)),
+              maxValue: 100,
+              color: q.passed ? "#059669" : "#f59e0b",
+              hint: `${q.title}: ${q.best_percent}%`,
+            }))}
+          />
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         {quizzes.map((quiz) => {
           const status = quiz.open_attempt ? "In Progress" : quiz.passed ? "Passed" : quiz.attempts_used ? "Attempted" : "Not Attempted";

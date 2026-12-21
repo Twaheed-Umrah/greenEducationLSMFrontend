@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+import { DonutPieChart, VerticalBarChart } from "@/components/student/QuizAnalyticsCharts";
 
 type QuizComparison = {
   quiz: number;
@@ -46,6 +47,31 @@ export default function QuizComparisonPage() {
                 <p className="mt-1 font-heading text-xl font-bold text-slate-900">{item.value}</p>
               </article>
             ))}
+          </section>
+          <section className="grid gap-6 lg:grid-cols-2">
+            <VerticalBarChart
+              title="Score Progression Across Attempts"
+              subtitle="Your percentage score per attempt"
+              referenceLine={comparison.cohort_average_percent !== null ? Math.round(Number(comparison.cohort_average_percent)) : null}
+              referenceLabel="Cohort Avg"
+              items={comparison.attempts.map((a) => ({
+                label: `#${a.number}`,
+                value: Math.round(Number(a.percent)),
+                maxValue: 100,
+                color: a.passed ? "#059669" : "#f59e0b",
+                hint: `Attempt #${a.number}: ${a.percent}%`,
+              }))}
+            />
+            <DonutPieChart
+              title="Pass vs Retry Attempts"
+              subtitle="Summary of your graded attempts on this quiz"
+              centerValue={comparison.best_percent !== null ? `${comparison.best_percent}%` : "—"}
+              centerLabel="Best Score"
+              slices={[
+                { label: "Passed", value: comparison.attempts.filter((a) => a.passed).length, color: "#059669" },
+                { label: "Not Passed", value: comparison.attempts.filter((a) => !a.passed).length, color: "#f43f5e" },
+              ]}
+            />
           </section>
           <section className="border border-slate-200 bg-white">
             <div className="border-b border-slate-100 p-5">

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Send } from "lucide-react";
 import { request } from "@/lib/api";
 import { RequestNotice, useApiResource } from "@/lib/useApiResource";
+import { DonutPieChart, HorizontalBreakdownChart, VerticalBarChart } from "@/components/student/QuizAnalyticsCharts";
 
 type Choice = { id: number; text: string };
 type Snapshot = {
@@ -21,6 +22,9 @@ type Snapshot = {
 type QuizQuestion = {
   position: number;
   type: string;
+  marks?: string;
+  marks_awarded?: string | null;
+  is_correct?: boolean;
   question: Snapshot;
   answer: unknown;
   marked_for_review: boolean;
@@ -175,14 +179,101 @@ export default function QuizAttemptPage() {
       {editable && <section className="sticky top-2 z-10 flex flex-wrap items-center gap-2 border border-slate-200 bg-white/95 p-3 shadow-sm"><span className="mr-2 text-xs font-semibold text-slate-700">Answer palette {palette ? `${palette.answered}/${palette.total} answered` : ""}</span>{paletteResource.error && <span role="alert" className="text-xs text-rose-700">{paletteResource.error}</span>}{(palette?.palette ?? []).map((item) => <button key={item.position} type="button" onClick={() => document.getElementById(`question-${item.position}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label={`Go to question ${item.position}${item.answered ? ", answered" : ", unanswered"}${item.marked_for_review ? ", marked for review" : ""}`} className={`h-8 min-w-8 border px-2 text-xs font-semibold ${item.marked_for_review ? "border-amber-400 bg-amber-50 text-amber-800" : item.answered ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>{item.position}</button>)}</section>}
       {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
 
-      {attempt && !editable && (
-        <section className="rounded-none border border-slate-200 bg-white p-5">
-          {attempt.status === "graded"
-            ? <p className="font-semibold text-slate-900">Result: {attempt.percent}% · {attempt.passed ? "Passed" : "Not passed"}</p>
-            : <p className="font-semibold text-slate-900">{attempt.pending_manual_grading ? "Submitted and awaiting instructor grading." : `Attempt status: ${attempt.status}`}</p>}
-          {attempt.status === "graded" && <p className="mt-1 text-sm text-slate-600">Score {attempt.score}</p>}
-        </section>
-      )}
+      {attempt && !editable && (() => {
+        const qs = attempt.questions ?? [];
+        const isSolved = (ans: unknown) =>
+          ans !== null && ans !== undefined && ans !== "" && !(Array.isArray(ans) && ans.length === 0) &&
+          !(typeof ans === "object" && !Array.isArray(ans) && Object.keys(ans as Record<string, unknown>).length === 0);
+        const solvedCount = qs.filter((q) => isSolved(q.answer)).length;
+        const skippedCount = qs.length - solvedCount;
+        const hasGrading = qs.some((q) => typeof q.is_correct === "boolean");
+        const correctCount = hasGrading ? qs.filter((q) => q.is_correct === true).length : 0;
+        const incorrectCount = hasGrading ? qs.filter((q) => isSolved(q.answer) && q.is_correct === false).length : 0;
+        const accuracyPct = solvedCount > 0 && hasGrading ? Math.round((correctCount / solvedCount) * 100) : 0;
+
+        const typeMap = new Map<string, { label: string; solved: number; correct: number; total: number }>();
+        qs.forEach((q) => {
+          const cur = typeMap.get(q.type) ?? { label: q.type, solved: 0, correct: 0, total: 0 };
+          cur.total += 1;
+          if (isSolved(q.answer)) cur.solved += 1;
+          if (q.is_correct === true) cur.correct += 1;
+          typeMap.set(q.type, cur);
+        });
+
+        return (
+          <div className="space-y-6">
+            <section className="rounded-none border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  {attempt.status === "graded"
+                    ? <p className="font-heading text-lg font-bold text-slate-900">Result: {attempt.percent}% · {attempt.passed ? "Passed" : "Not passed"}</p>
+                    : <p className="font-heading text-lg font-bold text-slate-900">{attempt.pending_manual_grading ? "Submitted and awaiting instructor grading." : `Attempt status: ${attempt.status}`}</p>}
+                  {attempt.status === "graded" && <p className="mt-1 text-sm text-slate-600">Score: {attempt.score}</p>}
+                </div>
+                <span className={`px-3 py-1 text-xs font-semibold ${attempt.passed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                  {solvedCount}/{qs.length} Solved
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="border border-slate-100 bg-slate-50 p-3">
+                  <p className="text-xs text-slate-500">Questions Solved</p>
+                  <p className="mt-1 font-heading text-xl font-bold text-slate-900">{solvedCount} / {qs.length}</p>
+                </div>
+                <div className="border border-emerald-100 bg-emerald-50/60 p-3">
+                  <p className="text-xs text-emerald-700">Correct Answers</p>
+                  <p className="mt-1 font-heading text-xl font-bold text-emerald-800">{hasGrading ? correctCount : "—"}</p>
+                </div>
+                <div className="border border-rose-100 bg-rose-50/60 p-3">
+                  <p className="text-xs text-rose-700">Incorrect / Skipped</p>
+                  <p className="mt-1 font-heading text-xl font-bold text-rose-700">{hasGrading ? `${incorrectCount} / ${skippedCount}` : `— / ${skippedCount}`}</p>
+                </div>
+                <div className="border border-blue-100 bg-blue-50/60 p-3">
+                  <p className="text-xs text-blue-700">Accuracy</p>
+                  <p className="mt-1 font-heading text-xl font-bold text-blue-800">{hasGrading ? `${accuracyPct}%` : "Pending"}</p>
+                </div>
+              </div>
+            </section>
+
+            {hasGrading && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <DonutPieChart
+                  title="Answer Accuracy Breakdown"
+                  subtitle="Correct vs Incorrect vs Skipped questions"
+                  centerValue={`${accuracyPct}%`}
+                  centerLabel="Accuracy"
+                  slices={[
+                    { label: "Correct", value: correctCount, color: "#059669" },
+                    { label: "Incorrect", value: incorrectCount, color: "#f43f5e" },
+                    { label: "Skipped", value: skippedCount, color: "#cbd5e1" },
+                  ]}
+                />
+                <VerticalBarChart
+                  title="Question-by-Question Performance"
+                  subtitle="Score per question (green = correct, red = incorrect, grey = skipped)"
+                  items={qs.map((q) => {
+                    const solved = isSolved(q.answer);
+                    return {
+                      label: `Q${q.position}`,
+                      value: q.is_correct ? 100 : 0,
+                      maxValue: 100,
+                      color: q.is_correct ? "#059669" : solved ? "#f43f5e" : "#cbd5e1",
+                      hint: `Q${q.position}: ${q.is_correct ? "Correct" : solved ? "Incorrect" : "Skipped"} (${q.marks_awarded ?? 0}/${q.marks ?? 1} marks)`,
+                    };
+                  })}
+                />
+                <div className="lg:col-span-2">
+                  <HorizontalBreakdownChart
+                    title="Accuracy by Question Type"
+                    subtitle="How you performed across each question format"
+                    rows={Array.from(typeMap.values())}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {attempt?.questions.map((question) => {
         const snapshot = question.question;
